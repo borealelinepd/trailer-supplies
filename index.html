@@ -166,12 +166,13 @@ $("#back").onclick=()=>show(false);
 $("#fc").onclick=()=>{sv("tsr-code","");$("#cbox").hidden=false;$("#fc").hidden=true};
 function note(t,err,btn){const m=$("#msg");m.textContent=t;m.className=err?"err":"";m.style.display="block";
 if(btn&&!LIVE){const b=document.createElement("button");b.className="btn alt";b.style.marginTop="10px";b.textContent="Save PDF copy";b.onclick=savePdf;m.append(document.createElement("br"),b)}}
-$("#go").onclick=async()=>{
+async function goNow(ok){
 if($("#pick").hidden===false){show(true);return}
 const miss=F.filter(f=>f[3]&&!(S.h[f[0]]||"").trim());if(!S.h.tech&&!(S.h.unit||"").trim())miss.push(F[2]);if(RV&&!(S.h.sup||"").trim())miss.push(F[6]);
 document.querySelectorAll("#hdr input").forEach(i=>i.classList.toggle("bad",miss.some(f=>f[0]===i.name)));
 if(miss.length){note("Fill in the required fields marked *: "+miss.map(f=>f[0]==="unit"?"Unit # (or check “Tech team only”)":f[1]).join(", ")+".",1);scrollTo(0,0);return}
 if(!Object.keys(S.q).length&&!S.x.trim()){note("Add at least one item, or describe what you need under additional items.",1);return}
+if(!ok){cdStart();return}
 if(RV){if(!navigator.onLine){note("You need a connection to send this. Try again when you have signal.",1);return}
 const b=$("#go"),lbl=b.textContent;b.disabled=true;$("#back").disabled=true;b.textContent="Sending…";note("Sending to the tech team. Please wait a few seconds and don’t close this page.",0);try{const j=await post({action:"forward",token:RT,h:S.h,lines:Object.keys(S.q).map(id=>({k:id,qty:S.q[id]})),extra:S.x});
 if(j&&j.ok){["pick","rev","bar","hdr","rvb"].forEach(i=>$("#"+i).hidden=true);$("#x").closest("label").hidden=true;note(j.changed?"Sent to the tech team. The unit has been emailed the updated PDF. You can close this page.":"Sent to the tech team. You can close this page.",0)}else note((j&&j.message)||"Couldn’t send. Try again.",1)}catch(e){note("Couldn’t reach the server. Check your connection and try again.",1)}b.disabled=false;$("#back").disabled=false;b.textContent=lbl;return}
@@ -181,7 +182,14 @@ if(badCode(v)){m.textContent=v?"That access code isn’t right. Check it and try
 sv("tsr-code",v);code=v;$("#code").value=""}
 const ob=ld("tsr-out",[]);const rec={id:crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2),code,h:{...S.h},lines:Object.keys(S.q).map(id=>({k:id,item:BY[id].n,part:BY[id].p,qty:S.q[id]})),extra:S.x};ob.push(rec);last=rec;sv("tsr-out",ob);sv("tsr-last",{id:rec.id,at:Date.now(),trailer:rec.h.trailer||"",sent:0});
 S.q={};S.x="";$("#x").value="";S.h.date=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);S.h.tech=false;save();drawHdr();list();bar();show(false);
-note(navigator.onLine?"Request submitted. Items are cleared; trailer and unit details are kept for your next request.":"Request saved on this device and will send when you have signal. Items are cleared; trailer and unit details are kept.",0,1);flush()};
+note(navigator.onLine?"Request submitted. Items are cleared; trailer and unit details are kept for your next request.":"Request saved on this device and will send when you have signal. Items are cleared; trailer and unit details are kept.",0,1);flush()}
+
+let cd=null,cdl="";
+function cdStart(){const b=$("#go");let n=5;cdl=b.textContent;$("#back").disabled=true;
+const lab=()=>{b.textContent="Sending in "+n+"… tap to undo"};lab();note("Tap the button again within "+n+" seconds to cancel. Nothing has been sent yet.",0);
+cd=setInterval(()=>{n--;if(n<=0){clearInterval(cd);cd=null;b.textContent=cdl;$("#back").disabled=false;goNow(true)}else lab()},1000)}
+function cdCancel(){clearInterval(cd);cd=null;$("#go").textContent=cdl;$("#back").disabled=false;note("Cancelled. Nothing was sent.",0)}
+$("#go").onclick=()=>{if(cd){cdCancel();return}goNow(false)};
 function status(){const n=ld("tsr-out",[]).length,s=$("#st");
 s.textContent=navigator.onLine?"Online":"Offline";s.className=navigator.onLine?"":"off";
 const L=ld("tsr-last",null),l=$("#ls"),f=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
