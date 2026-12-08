@@ -35,6 +35,10 @@ label.full{grid-column:1/-1}
 input,textarea{font:inherit;color:var(--ink);background:var(--sf);border:1.5px solid var(--line);border-radius:8px;padding:10px;width:100%}
 input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--ac);outline-offset:1px}
 textarea{min-height:6.5em;resize:vertical}
+#wh{margin:4px 0 12px}#wh b{display:block;margin-bottom:6px}#wh div{display:flex;gap:8px}
+.wb{flex:1;font:inherit;font-weight:700;font-size:1rem;border:2px solid var(--line);background:var(--sf);color:var(--ink);border-radius:10px;padding:14px 8px;cursor:pointer}
+.wb[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+body.nowh #hdr,body.nowh .xl,body.nowh #pick,body.nowh #bar{display:none}
 input:disabled{background:var(--bg);color:var(--mut)}
 input[readonly]{background:var(--bg);color:var(--mut)}
 input.bad{border-color:var(--bad)}
@@ -75,8 +79,9 @@ output.max{color:var(--bad)}
 <div id="rjb" role="alert" hidden><strong id="rjt"></strong><p id="rjm" style="margin:0"></p><span><button type="button" class="btn" id="rjfix">Fix request</button> <button type="button" class="btn alt" id="rjtry">Try again</button></span></div>
 <div id="rvb" role="status" hidden style="border:2px solid var(--ac);background:var(--sf);padding:10px 12px;border-radius:8px;margin:0 0 10px"></div>
 <div id="msg" role="alert"></div>
+<div id="wh" role="group" aria-labelledby="whl"><b id="whl">Where are you filling this out? *</b><div><button type="button" class="wb" data-w="field" aria-pressed="false">In the field</button><button type="button" class="wb" data-w="shop" aria-pressed="false">At the shop</button></div></div>
 <form id="hdr" class="g" onsubmit="return false"></form>
-<label style="margin-top:10px">Additional items (not on the list)
+<label class="xl" style="margin-top:10px">Additional items (not on the list)
 <textarea id="x" rows="3" placeholder="Item, quantity, and why"></textarea></label>
 
 <section id="pick">
@@ -141,11 +146,15 @@ const tm=t=>{const d=new Date(t);return(d.toDateString()===new Date().toDateStri
 const stamp=()=>{$("#sv").textContent=S.at?"Saved to device "+tm(S.at):"Not saved yet"};
 const save=()=>{if(RV)return;S.at=Date.now();sv("tsr-draft",S);stamp()};
 const F=[["date","Date","date",1],["trailer","Service trailer #","text",1],["unit","Unit # (if applicable)","text"],["client","Company/client","text"],["pad","PAD/location","text",1],["by","Submitter’s name","text",1],["sup","Supervisor’s name","text"],["tech","Tech team only (not on a unit)","checkbox",0],["email","Sends to (fills in automatically)","email",0,"full"]];
-function drawHdr(){drawHdr0();if(RV)document.querySelectorAll("#hdr [name=tech],#hdr [name=unit],#hdr [name=email]").forEach(e=>{const l=e.closest("label");if(l)l.hidden=true})}
-function drawHdr0(){S.h.email=dest(S.h);$("#hdr").innerHTML=F.map(f=>f[2]==="checkbox"?`<label class="chk"><input name="${f[0]}" type="checkbox"${S.h[f[0]]?" checked":""}> ${f[1]}</label>`:`<label class="${f[4]||""}">${f[1]}${f[3]?" *":""}<input name="${f[0]}" type="${f[2]}" value="${E(S.h[f[0]]||"")}" autocomplete="off"${f[0]==="pad"?` placeholder="Type Shop if in shop"`:""}${f[0]==="unit"&&S.h.tech?` placeholder="Not needed" disabled`:""}${f[0]==="email"?" readonly":""}></label>`).join("")}
+function gate(){document.body.classList.toggle("nowh",!RV&&!S.h.where);document.querySelectorAll("#wh .wb").forEach(b=>b.setAttribute("aria-pressed",b.dataset.w===S.h.where))}
+function drawHdr(){drawHdr0();gate();if(RV)document.querySelectorAll("#hdr [name=tech],#hdr [name=unit],#hdr [name=email]").forEach(e=>{const l=e.closest("label");if(l)l.hidden=true})}
+function drawHdr0(){S.h.email=dest(S.h);const w=RV?"":S.h.where,skip=w==="shop"?["unit","client","sup"]:w==="field"?["tech"]:[];$("#hdr").innerHTML=F.filter(f=>!skip.includes(f[0])).map(f=>f[2]==="checkbox"?`<label class="chk"><input name="${f[0]}" type="checkbox"${S.h[f[0]]?" checked":""}${w==="shop"?" disabled":""}> ${f[1]}</label>`:`<label class="${f[4]||""}">${f[1]}${f[3]?" *":""}<input name="${f[0]}" type="${f[2]}" value="${E(S.h[f[0]]||"")}" autocomplete="off"${f[0]==="unit"&&S.h.tech?` placeholder="Not needed" disabled`:""}${f[0]==="email"?" readonly":""}></label>`).join("")}
 drawHdr();
-$("#hdr").addEventListener("input",e=>{S.h[e.target.name]=e.target.type==="checkbox"?e.target.checked:e.target.value;e.target.classList.remove("bad");if(e.target.name==="tech"){const u=$("#hdr [name=unit]");u.disabled=!!S.h.tech;u.placeholder=S.h.tech?"Not needed":"";u.classList.remove("bad")}
+$("#hdr").addEventListener("input",e=>{S.h[e.target.name]=e.target.type==="checkbox"?e.target.checked:e.target.value;e.target.classList.remove("bad");if(e.target.name==="tech"){const u=$("#hdr [name=unit]");if(u){u.disabled=!!S.h.tech;u.placeholder=S.h.tech?"Not needed":"";u.classList.remove("bad")}}
 if(e.target.name==="unit"||e.target.name==="tech"){S.h.email=dest(S.h);$("#hdr [name=email]").value=S.h.email}if(!$("#rev").hidden)show(true,1);save()});
+$("#wh").addEventListener("click",e=>{const b=e.target.closest(".wb");if(!b||S.h.where===b.dataset.w)return;const w=S.h.where=b.dataset.w;
+if(w==="shop"){S.h.tech=true;S.h.pad="Shop"}else{S.h.tech=false;if(/^shop$/i.test((S.h.pad||"").trim()))S.h.pad=""}
+S.h.email=dest(S.h);drawHdr();save()});
 function chips(){if(!CATS.includes(cat))cat="All";$("#chips").innerHTML=CATS.map(c=>`<button class="chip" aria-pressed="${c===cat}">${E(c)}</button>`).join("")}
 chips();
 $("#chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;cat=b.textContent;document.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b));list()});
@@ -159,8 +168,8 @@ if(n)S.q[i.k]=n;else delete S.q[i.k];save();const o=a.querySelector("output");o.
 function bar(){const n=Object.keys(S.q).length;$("#cnt").textContent=n?`${n} item${n>1?"s":""} selected`:"Nothing selected"}
 function fit(){document.body.style.paddingBottom=($("#bar").offsetHeight+16)+"px"}
 addEventListener("resize",fit);
-function show(rev,keep){$("#hdr").hidden=rev;$("#x").closest("label").hidden=rev;$("#inst").hidden=rev||$("#inst").hidden;if(rev)$("#msg").style.display="none";else inst();$("#cnt").hidden=rev;$("#pick").hidden=rev;$("#rev").hidden=!rev;$("#back").hidden=!rev;$("#go").textContent=rev?RV?"Send to tech team":"Submit to "+(S.h.tech?"tech team":(mail(S.h.unit).split("@")[0]||"unit")):"Review request";
-if(rev){const have=!!ld("tsr-code",""),rq=SET().req;$("#cbox").hidden=have||!rq;$("#fc").hidden=!(have&&rq);$("#cmsg").hidden=true;$("#sum").innerHTML=[["Date","date"],["Trailer","trailer"],["Unit","unit"],["PAD/location","pad"],["Submitted by","by"],["Supervisor","sup"],["Sends to","email"]].filter(a=>S.h[a[1]]&&!(a[1]==="unit"&&S.h.tech)).map(a=>`<div class="rl"><span>${a[0]}</span><span>${E((a[1]==="email"&&S.h.tech?TP:"")+S.h[a[1]])}</span></div>`).join("")+"<h2>Items</h2>";$("#rl").innerHTML=Object.keys(S.q).sort((a,b)=>BY[a].id-BY[b].id).map(id=>`<div class="rl"><span>${E(BY[id].n)}</span><span>${S.q[id]}</span></div>`).join("")||'<p class="empty">No items selected.</p>';if(S.x.trim())$("#rl").innerHTML+=`<div class="rl"><span style="white-space:pre-line">Additional: ${E(S.x)}</span></div>`}fit();if(!keep)scrollTo(0,0)}
+function show(rev,keep){$("#wh").hidden=rev||RV;$("#hdr").hidden=rev;$("#x").closest("label").hidden=rev;$("#inst").hidden=rev||$("#inst").hidden;if(rev)$("#msg").style.display="none";else inst();$("#cnt").hidden=rev;$("#pick").hidden=rev;$("#rev").hidden=!rev;$("#back").hidden=!rev;$("#go").textContent=rev?RV?"Send to tech team":"Submit to "+(S.h.tech?"tech team":(mail(S.h.unit).split("@")[0]||"unit")):"Review request";
+if(rev){const have=!!ld("tsr-code",""),rq=SET().req;$("#cbox").hidden=have||!rq;$("#fc").hidden=!(have&&rq);$("#cmsg").hidden=true;$("#sum").innerHTML=[["Date","date"],["Trailer","trailer"],["Unit","unit"],["PAD/location","pad"],["Submitted by","by"],["Supervisor","sup"],["Sends to","email"]].filter(a=>S.h[a[1]]&&!(a[1]==="unit"&&S.h.tech)&&!(S.h.where==="shop"&&!RV&&(a[1]==="sup"||a[1]==="unit"))).map(a=>`<div class="rl"><span>${a[0]}</span><span>${E((a[1]==="email"&&S.h.tech?TP:"")+S.h[a[1]])}</span></div>`).join("")+"<h2>Items</h2>";$("#rl").innerHTML=Object.keys(S.q).sort((a,b)=>BY[a].id-BY[b].id).map(id=>`<div class="rl"><span>${E(BY[id].n)}</span><span>${S.q[id]}</span></div>`).join("")||'<p class="empty">No items selected.</p>';if(S.x.trim())$("#rl").innerHTML+=`<div class="rl"><span style="white-space:pre-line">Additional: ${E(S.x)}</span></div>`}fit();if(!keep)scrollTo(0,0)}
 $("#x").addEventListener("input",e=>{S.x=e.target.value;save()});
 $("#back").onclick=()=>show(false);
 $("#fc").onclick=()=>{sv("tsr-code","");$("#cbox").hidden=false;$("#fc").hidden=true};
@@ -170,7 +179,7 @@ async function goNow(ok){
 if($("#pick").hidden===false){show(true);return}
 const miss=F.filter(f=>f[3]&&!(S.h[f[0]]||"").trim());if(!S.h.tech&&!(S.h.unit||"").trim())miss.push(F[2]);if(RV&&!(S.h.sup||"").trim())miss.push(F[6]);
 document.querySelectorAll("#hdr input").forEach(i=>i.classList.toggle("bad",miss.some(f=>f[0]===i.name)));
-if(miss.length){note("Fill in the required fields marked *: "+miss.map(f=>f[0]==="unit"?"Unit # (or check “Tech team only”)":f[1]).join(", ")+".",1);scrollTo(0,0);return}
+if(miss.length){note("Fill in the required fields marked *: "+miss.map(f=>f[0]==="unit"?"Unit #":f[1]).join(", ")+".",1);scrollTo(0,0);return}
 if(!Object.keys(S.q).length&&!S.x.trim()){note("Add at least one item, or describe what you need under additional items.",1);return}
 if(!ok){cdStart();return}
 if(RV){if(!navigator.onLine){note("You need a connection to send this. Try again when you have signal.",1);return}
@@ -180,8 +189,8 @@ let code=ld("tsr-code","");
 if(!RV&&SET().req&&!code){const v=$("#code").value.trim(),m=$("#cmsg");
 if(badCode(v)){m.textContent=v?"That access code isn’t right. Check it and try again.":"Enter the access code to send. Ask your supervisor if you don’t have it.";m.hidden=false;$("#code").focus();return}
 sv("tsr-code",v);code=v;$("#code").value=""}
-const ob=ld("tsr-out",[]);const rec={id:crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2),code,h:{...S.h},lines:Object.keys(S.q).map(id=>({k:id,item:BY[id].n,part:BY[id].p,qty:S.q[id]})),extra:S.x};ob.push(rec);last=rec;sv("tsr-out",ob);sv("tsr-last",{id:rec.id,at:Date.now(),trailer:rec.h.trailer||"",sent:0});
-S.q={};S.x="";$("#x").value="";S.h.date=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);S.h.tech=false;save();drawHdr();list();bar();show(false);
+const ob=ld("tsr-out",[]);const rec={id:crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2),code,h:(()=>{const h={...S.h};if(h.where==="shop"){h.unit="";h.client="";h.sup="";h.tech=true}return h})(),lines:Object.keys(S.q).map(id=>({k:id,item:BY[id].n,part:BY[id].p,qty:S.q[id]})),extra:S.x};ob.push(rec);last=rec;sv("tsr-out",ob);sv("tsr-last",{id:rec.id,at:Date.now(),trailer:rec.h.trailer||"",sent:0});
+S.q={};S.x="";$("#x").value="";S.h.date=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);S.h.tech=false;S.h.where="";save();drawHdr();list();bar();show(false);
 note(navigator.onLine?"Request submitted. Items are cleared; trailer and unit details are kept for your next request.":"Request saved on this device and will send when you have signal. Items are cleared; trailer and unit details are kept.",0,1);flush()}
 
 let cd=null,cdl="";
@@ -220,7 +229,7 @@ else upd(r.id,x=>{x.reject=j.code;x.why=j.message||"The server could not accept 
 finally{busy=false;status();clearTimeout(again);if(retry)again=setTimeout(flush,20000)}}
 $("#rjfix").onclick=e=>{const b=e.currentTarget,id=$("#rjb").dataset.id,r=ld("tsr-out",[]).find(x=>x.id===id);if(!r)return;
 if((Object.keys(S.q).length||S.x.trim())&&!b.dataset.arm){b.dataset.arm=1;b.textContent="Replace what’s on screen? Tap again";setTimeout(()=>{delete b.dataset.arm;b.textContent="Fix request"},5000);return}
-delete b.dataset.arm;b.textContent="Fix request";S.h={...r.h};S.q={};for(const l of r.lines)if(BY[l.k])S.q[l.k]=l.qty;S.x=r.extra||"";S.h.email=dest(S.h);upd(id,()=>false);save();drawHdr();$("#x").value=S.x;list();bar();show(false);status();scrollTo(0,0)};
+delete b.dataset.arm;b.textContent="Fix request";S.h={...r.h};if(!S.h.where)S.h.where=S.h.tech?"shop":"field";S.q={};for(const l of r.lines)if(BY[l.k])S.q[l.k]=l.qty;S.x=r.extra||"";S.h.email=dest(S.h);upd(id,()=>false);save();drawHdr();$("#x").value=S.x;list();bar();show(false);status();scrollTo(0,0)};
 $("#rjtry").onclick=()=>{const id=$("#rjb").dataset.id;upd(id,x=>{delete x.reject;delete x.why});flush()};
 $("#csend").onclick=()=>{const v=$("#code2").value.trim(),m=$("#cmsg2");
 if(badCode(v)){m.textContent=v?"That access code isn’t right. Check it and try again.":"Enter the access code.";m.hidden=false;return}
