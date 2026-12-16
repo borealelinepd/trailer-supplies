@@ -297,10 +297,12 @@ if(!ITEMS.length){b.textContent="Couldn’t load the item list. Check your conne
 let j;try{j=await (await fetch(API+"?action=review&t="+RT)).json()}catch(e){b.textContent="Couldn’t load the request. Check your connection and open the link again.";return}
 if(!j||!j.ok){b.textContent=(j&&j.message)||"This link is not valid.";["pick","bar","hdr"].forEach(i=>$("#"+i).hidden=true);$("#x").closest("label").hidden=true;return}
 const q=j.request;S.h={...q.h,tech:true};S.h.email=dest(S.h);S.q={};let miss=0;for(const l of q.lines){if(BY[l.k])S.q[l.k]=Math.min(l.qty,BY[l.k].m);else miss++}S.x=q.extra||"";
-b.innerHTML="<strong>Supervisor review.</strong> This request came from unit "+E(q.h.unit||"")+". Change anything that needs fixing, then send it to the tech team. It has not gone to them yet."+(miss?" "+miss+" item(s) are no longer on the list and were left off.":"");
+b.innerHTML="<strong>Supervisor review.</strong> This request came from unit "+E(q.h.unit||"")+(q.at?", submitted "+E(q.at):"")+". Change anything that needs fixing, then send it to the tech team. It has not gone to them yet."+(miss?" "+miss+" item(s) are no longer on the list and were left off.":"")+
+(j.newer&&/^[0-9a-f]{64}$/.test(j.newer.t)?'<p style="margin:8px 0 0;padding:8px;border:2px solid #c62828;border-radius:6px"><strong>This is not the newest request.</strong> The crew sent a newer one for this trailer'+(j.newer.at?" on "+E(j.newer.at):"")+'. <a href="#r='+j.newer.t+'">Open the newest request</a> unless you really mean to send this older one.</p>':"")+
+(!j.newer&&j.older?'<p style="margin:8px 0 0">'+j.older+' older request'+(j.older>1?"s":"")+' for this trailer '+(j.older>1?"are":"is")+' also waiting. This is the newest one.</p>':"");
 drawHdr();$("#x").value=S.x;list();bar()}
 if(LIVE){
-if(RV){["clr","sv","ls"].forEach(i=>$("#"+i).hidden=true);startReview()}else loadCat(false);
+if(RV){["clr","sv","ls"].forEach(i=>$("#"+i).hidden=true);addEventListener("hashchange",()=>location.reload());startReview()}else loadCat(false);
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{})}
 if(LIVE&&API.indexOf("PASTE")>=0)note("Setup not finished: paste your Apps Script web app URL into index.html (the API line).",1);
 </script>

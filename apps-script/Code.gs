@@ -390,12 +390,50 @@ function expired_(f, s) {
   return !t || Date.now() - t > s.linkDays * 86400000;
 }
 
+// Short local time for emails and the review page, e.g. "Dec 15, 1:14 PM".
+function when_(iso) {
+  var t = Date.parse(iso || '');
+  return t ? Utilities.formatDate(new Date(t), tz_(), 'MMM d, h:mm a') : '';
+}
+
+// Other requests for the same trailer and unit that are still waiting for a supervisor.
+// Lets the review page warn when a newer (or older) copy exists, since crews often resubmit.
+function siblings_(rec, s) {
+  var f = rec.fields || {}, out = { newer: null, older: 0 };
+  if (!f.Trailer || !f.Unit) return out;
+  var mine = String(f['Submitted at'] || '');
+  var rows = atAll_(T_REQ, {
+    filterByFormula: "AND(LOWER({Trailer})='" + esc_(String(f.Trailer).toLowerCase()) + "',{Unit}='" + esc_(f.Unit) + "',{Status}='Sent to unit')",
+    'fields[]': 'Submitted at'
+  });
+  rows.forEach(function (r) {
+    if (r.id === rec.id) return;
+    var g = r.fields || {}, at = String(g['Submitted at'] || '');
+    if (!at || expired_(g, s)) return;
+    if (at > mine) { if (!out.newer || at > out.newer.at) out.newer = { id: r.id, at: at }; }
+    else out.older++;
+  });
+  if (out.newer) {
+    try {
+      var n = at_('get', T_REQ, { path: out.newer.id });
+      out.newer = { t: (n.fields || {})['Review token'] || '', at: when_(out.newer.at) };
+      if (!out.newer.t) out.newer = null;
+    } catch (e) { out.newer = null; }
+  }
+  return out;
+}
+
 function review_(t) {
   var rec = findByToken_(t);
   if (!rec) return bad_('not_found', 'This review link isn’t valid.');
   var f = rec.fields || {}, s = settings_();
-  if (f.Status === 'Sent to tech') return bad_('sent', 'This request has already been sent to the tech team.');
+  if (f.Status === 'Sent to tech') {
+    var by = f.Supervisor ? ' by ' + f.Supervisor : '', at = when_(f['Forwarded at']);
+    return bad_('sent', 'This request has already been sent to the tech team' + by + (at ? ' on ' + at : '') + '.');
+  }
   if (expired_(f, s)) return bad_('expired', 'This review link has expired. Ask for the request to be sent again.');
+  var sib = { newer: null, older: 0 };
+  try { sib = siblings_(rec, s); } catch (e) { console.error(e); }
   var lines = [];
   try { lines = JSON.parse(f['Items JSON'] || '[]'); } catch (e) { lines = []; }
   return {
@@ -403,8 +441,11 @@ function review_(t) {
     request: {
       h: { date: f.Date || '', trailer: f.Trailer || '', unit: f.Unit || '', client: f.Client || '', pad: f.Location || '', by: f['Submitted by'] || '', sup: f.Supervisor || '' },
       lines: lines.map(function (l) { return { k: l.k, qty: l.qty }; }),
-      extra: f['Additional items'] || ''
-    }
+      extra: f['Additional items'] || '',
+      at: when_(f['Submitted at'])
+    },
+    newer: sib.newer,
+    older: sib.older
   };
 }
 
@@ -492,14 +533,17 @@ function mailRecord_(f, kind, token, s, toOverride) {
     var pdf = pdfBlob_(r, name);
     var who = f['Submitted by'] || 'a technician';
     var where = f.Trailer + (f.Unit ? ', unit ' + f.Unit : '');
-    var subject = (kind === 'tech' ? 'Trailer supplies order: ' : kind === 'update' ? 'UPDATED trailer supplies request: ' : 'Trailer supplies request: ') + where + ' (' + (f.Date || '') + ')';
+    // The time makes every subject unique, so phones don't stack resubmits into one conversation
+    // (that hid the newest request and led to an old copy being sent to the tech team).
+    var at = when_(kind === 'unit' ? f['Submitted at'] : (f['Forwarded at'] || f['Submitted at']));
+    var subject = (kind === 'tech' ? 'Trailer supplies order: ' : kind === 'update' ? 'UPDATED trailer supplies request: ' : 'Trailer supplies request: ') + where + ' (' + (at || f.Date || '') + ')';
     var text, htm;
     if (kind === 'unit') {
       var link = token && c.appUrl ? c.appUrl + '#r=' + token : '';
-      text = 'A trailer supplies request was submitted for ' + where + ' by ' + who + '.\nThe PDF is attached.\n' +
+      text = 'A trailer supplies request was submitted for ' + where + ' by ' + who + (at ? ' on ' + at : '') + '.\nThe PDF is attached.\n' +
         (link ? '\nTo make changes and send it on to the tech team, open this link (valid ' + s.linkDays + ' days):\n' + link + '\n' : '');
-      htm = '<p>A trailer supplies request was submitted for <b>' + html_(where) + '</b> by ' + html_(who) + '.<br>The PDF is attached.</p>' +
-        (link ? '<p><a href="' + html_(link) + '">Review and send to the tech team</a><br><small>Valid for ' + s.linkDays + ' days.</small></p>' : '');
+      htm = '<p>A trailer supplies request was submitted for <b>' + html_(where) + '</b> by ' + html_(who) + (at ? ' on ' + html_(at) : '') + '.<br>The PDF is attached.</p>' +
+        (link ? '<p><a href="' + html_(link) + '">Review and send to the tech team</a><br><small>Valid for ' + s.linkDays + ' days. If the crew sent more than one request, use the newest email.</small></p>' : '');
     } else if (kind === 'update') {
       text = 'The trailer supplies request for ' + where + ' was reviewed and changed before it was sent to the tech team.\nThe final PDF is attached. Use it to check the order when it arrives.\n';
       htm = '<p>The trailer supplies request for <b>' + html_(where) + '</b> was reviewed and <b>changed</b> before it was sent to the tech team.<br>The final PDF is attached. Use it to check the order when it arrives.</p>';
