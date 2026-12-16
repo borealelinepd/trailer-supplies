@@ -12,6 +12,9 @@
  *  TECH_ACTIVE_FIELD (optional checkbox), ITEMS_VIEW (optional: name of the Items view that sets the category order), APP_URL (your GitHub Pages link), SENDER_NAME (optional)
  */
 
+// Bump this whenever you change and redeploy the script. The form shows it as "Script v…".
+var VERSION = '1.0';
+
 var T_ITEMS = 'Items';
 var T_SET = 'Settings';
 var T_REQ = 'Requests';
@@ -233,12 +236,12 @@ function doGet(e) {
     if (a === 'catalog') {
       var s = settings_();
       return json_({
-        ok: true, items: catalog_(), at: Date.now(),
+        ok: true, v: VERSION, items: catalog_(), at: Date.now(),
         settings: { requireCode: !!(s.requireCode && s.code), limit: s.limit, refreshHours: s.refreshHours }
       });
     }
     if (a === 'review') return json_(review_(p.t));
-    if (a === 'ping') return json_({ ok: true });
+    if (a === 'ping') return json_({ ok: true, v: VERSION });
     return json_(bad_('invalid', 'Unknown request.'));
   } catch (err) { return json_(fail_(err)); }
 }
@@ -582,7 +585,7 @@ function retryEmails() {
 /* ---------- setup check: run once from the editor ---------- */
 
 function testSetup() {
-  var out = [], p = PropertiesService.getScriptProperties();
+  var out = ['Script version: ' + VERSION], p = PropertiesService.getScriptProperties();
   ['AIRTABLE_TOKEN', 'BASE_ID', 'TECH_TABLE'].forEach(function (k) { if (!p.getProperty(k)) out.push('MISSING script property: ' + k); });
   if (!p.getProperty('APP_URL')) out.push('Note: APP_URL is not set, so emails will not include the review link yet.');
   try { out.push('Items shown on the form: ' + catalog_(true).length); } catch (e) { out.push('Items table problem: ' + e.message); }
