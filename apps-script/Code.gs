@@ -162,7 +162,11 @@ function settings_(fresh) {
     limit: num('daily limit per trailer', 5),
     linkDays: num('review link valid days', 14),
     emailPattern: m['unit email pattern'] || 'borealpd{unit}@bonnettsenergy.com',
-    refreshHours: num('catalog refresh hours', 24)
+    refreshHours: num('catalog refresh hours', 24),
+    // Testing: a request with this unit # goes only to the test email (unit email AND tech email),
+    // so the whole flow can be tried without a unit or bothering the tech team. Off while Test email is blank.
+    testUnit: String(m['test unit'] || 'test').toLowerCase(),
+    testEmail: m['test email'] || ''
   };
   cput_('set', s, 300);
   return s;
@@ -309,6 +313,9 @@ function clean_(p, map, forceTech) {
 
 /* ---------- submit ---------- */
 
+function isTest_(unit, s) {
+  return !!(s.testEmail && unit && String(unit).toLowerCase() === s.testUnit);
+}
 function unitEmail_(unit, pattern) {
   return String(pattern || 'borealpd{unit}@bonnettsenergy.com').replace('{unit}', String(unit).toLowerCase());
 }
@@ -337,7 +344,7 @@ function submit_(p) {
     if (!tl.length) return bad_('setup', 'No tech team email addresses are set up yet. Let the person who runs this form know.');
     dest = tl.join('; ');
   } else {
-    dest = unitEmail_(v.h.unit, s.emailPattern);
+    dest = isTest_(v.h.unit, s) ? s.testEmail : unitEmail_(v.h.unit, s.emailPattern);
   }
 
   var lock = LockService.getScriptLock();
@@ -478,7 +485,7 @@ function forward_(p) {
     if (!v.h.sup) return bad_('invalid', 'Enter the supervisor’s name before sending to the tech team.');
     unitTo = String(f['Sent to'] || '');
     changed = changed_(f, v);
-    var tl = techList_();
+    var tl = isTest_(f.Unit, s) ? [s.testEmail] : techList_();
     if (!tl.length) return bad_('setup', 'No tech team email addresses are set up yet. Let the person who runs this form know.');
     rec = at_('patch', T_REQ, {
       path: rec.id,
@@ -580,6 +587,7 @@ function testSetup() {
   if (!p.getProperty('APP_URL')) out.push('Note: APP_URL is not set, so emails will not include the review link yet.');
   try { out.push('Items shown on the form: ' + catalog_(true).length); } catch (e) { out.push('Items table problem: ' + e.message); }
   try { var s = settings_(true); out.push('Settings OK. Require access code: ' + s.requireCode + ', daily limit: ' + s.limit + ', review link days: ' + s.linkDays); } catch (e) { out.push('Settings table problem: ' + e.message); }
+  try { var ts = settings_(); out.push(ts.testEmail ? 'Test mode: unit "' + ts.testUnit + '" goes only to ' + ts.testEmail : 'Test mode off (no Test email in Settings)'); } catch (e) { /* shown above */ }
   try { out.push('Tech emails found: ' + techList_(true).join(', ')); } catch (e) { out.push('Tech table problem: ' + e.message); }
   try { at_('get', T_REQ, { params: { maxRecords: 1 } }); out.push('Requests table OK'); } catch (e) { out.push('Requests table problem: ' + e.message); }
   out.push('Emails you can still send today: ' + MailApp.getRemainingDailyQuota());
