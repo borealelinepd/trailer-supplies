@@ -73,7 +73,7 @@ output.max{color:var(--bad)}
 <body>
 <div class="w">
 <header><a class="hubback" href="/" aria-label="All apps">‹ Apps</a><div id="brand"><img id="logo" alt="Boreal E-line Pump Down" width="60" height="46"></div><h1>Trailer supplies request</h1><button class="btn alt" id="clr">Clear form</button></header>
-<div id="sbar"><span id="st" role="status">Online</span><span id="sv"></span><span id="ls" role="status"></span><a id="hlp" href="help.html">How to use</a></div>
+<div id="sbar"><span id="st" role="status">Online</span><span id="sv"></span><span id="ls" role="status"></span><a id="hlp" href="help.html">How to use</a><small id="ver" style="align-self:center;opacity:.6;font-size:.75rem"></small></div>
 <div id="inst" hidden><strong>Install the form on your phone</strong><span id="insttx"></span><span><button type="button" class="btn" id="instgo">Install</button> <button type="button" class="btn alt" id="instx">Not now</button></span></div>
 <div id="cneed" role="alert" hidden><strong>Access code needed to send your waiting request.</strong><label>Access code<input id="code2" type="password" autocomplete="off" autocapitalize="off" autocorrect="off"></label><p id="cmsg2" style="color:var(--bad);font-weight:600;margin:0" hidden></p><button type="button" class="btn" id="csend">Enter code and send</button></div>
 <div id="rjb" role="alert" hidden><strong id="rjt"></strong><p id="rjm" style="margin:0"></p><span><button type="button" class="btn" id="rjfix">Fix request</button> <button type="button" class="btn alt" id="rjtry">Try again</button></span></div>
@@ -112,6 +112,8 @@ output.max{color:var(--bad)}
 <script>
 const $=s=>document.querySelector(s);
 const API="https://script.google.com/macros/s/AKfycbxcSrbOLwmPi5IE0VGPVkYM0QXfOCC5BhrreaWdUGmEuEQKdJA3jHcqVQbLDD6rKWA0sA/exec";
+// Bump APP_VERSION whenever index.html changes (and the CACHE number in sw.js), so it is easy to see which version a phone has.
+const APP_VERSION="1.0";
 const LIVE=/^https?:\/\//.test(API);
 const RT=LIVE?((location.hash.match(/^#r=([0-9a-f]{64})$/)||[])[1]||""):"";const RV=!!RT;
 const TP=LIVE?"":TP;
@@ -137,7 +139,7 @@ const fresh=()=>({h:{date:new Date(Date.now()-new Date().getTimezoneOffset()*6e4
 let S=RV?fresh():(ld("tsr-draft",null)||fresh()), cat="All", last=null;
 // Drop saved selections that no longer match an item, and never exceed an item’s max.
 for(const k of Object.keys(S.q)){if(!BY[k])delete S.q[k];else S.q[k]=Math.min(S.q[k],BY[k].m)}
-const mail=u=>{u=(u||"").replace(/[^A-Za-z0-9]/g,"").toLowerCase();return u?`borealpd${u}@bonnettsenergy.com`:""};
+const mail=u=>{u=(u||"").replace(/[^A-Za-z0-9]/g,"").toLowerCase();return u==="test"?"Test email":u?`borealpd${u}@bonnettsenergy.com`:""};
 // Sample tech team list. In the real version this comes from an Airtable Recipients table (Active checked), so people can be added or removed there.
 const TECH=["tech.one@example.com","tech.two@example.com"];
 const dest=h=>h.tech?(LIVE?"Tech team":TECH.join("; ")):mail(h.unit);
@@ -286,7 +288,7 @@ async function loadCat(force){
 let c=ld("tsr-cat",null);const fresh_=c&&c.items&&Date.now()-c.at<(c.hours||24)*36e5;
 if(!navigator.onLine||(fresh_&&!force))return false;
 try{const j=await (await fetch(API+"?action=catalog")).json();if(!j.ok)return false;
-sv("tsr-cat",{at:Date.now(),hours:j.settings.refreshHours,items:j.items});sv("tsr-set",{req:!!j.settings.requireCode});
+sv("tsr-cat",{at:Date.now(),hours:j.settings.refreshHours,items:j.items,v:j.v||""});showVer();sv("tsr-set",{req:!!j.settings.requireCode});
 const before=JSON.stringify(ITEMS.map(i=>i.k));setCat(j.items);
 for(const k of Object.keys(S.q)){if(!BY[k])delete S.q[k];else S.q[k]=Math.min(S.q[k],BY[k].m)}
 chips();list();bar();status();return true}catch(e){return false}}
@@ -297,10 +299,14 @@ if(!ITEMS.length){b.textContent="Couldn’t load the item list. Check your conne
 let j;try{j=await (await fetch(API+"?action=review&t="+RT)).json()}catch(e){b.textContent="Couldn’t load the request. Check your connection and open the link again.";return}
 if(!j||!j.ok){b.textContent=(j&&j.message)||"This link is not valid.";["pick","bar","hdr"].forEach(i=>$("#"+i).hidden=true);$("#x").closest("label").hidden=true;return}
 const q=j.request;S.h={...q.h,tech:true};S.h.email=dest(S.h);S.q={};let miss=0;for(const l of q.lines){if(BY[l.k])S.q[l.k]=Math.min(l.qty,BY[l.k].m);else miss++}S.x=q.extra||"";
-b.innerHTML="<strong>Supervisor review.</strong> This request came from unit "+E(q.h.unit||"")+". Change anything that needs fixing, then send it to the tech team. It has not gone to them yet."+(miss?" "+miss+" item(s) are no longer on the list and were left off.":"");
+b.innerHTML="<strong>Supervisor review.</strong> This request came from unit "+E(q.h.unit||"")+(q.at?", submitted "+E(q.at):"")+". Change anything that needs fixing, then send it to the tech team. It has not gone to them yet."+(miss?" "+miss+" item(s) are no longer on the list and were left off.":"")+
+(j.newer&&/^[0-9a-f]{64}$/.test(j.newer.t)?'<p style="margin:8px 0 0;padding:8px;border:2px solid #c62828;border-radius:6px"><strong>This is not the newest request.</strong> The crew sent a newer one for this trailer'+(j.newer.at?" on "+E(j.newer.at):"")+'. <a href="#r='+j.newer.t+'">Open the newest request</a> unless you really mean to send this older one.</p>':"")+
+(!j.newer&&j.older?'<p style="margin:8px 0 0">'+j.older+' older request'+(j.older>1?"s":"")+' for this trailer '+(j.older>1?"are":"is")+' also waiting. This is the newest one.</p>':"");
 drawHdr();$("#x").value=S.x;list();bar()}
+function showVer(){const c=ld("tsr-cat",null);$("#ver").textContent="Form v"+APP_VERSION+(c&&c.v?" · Script v"+c.v:"")}
+showVer();
 if(LIVE){
-if(RV){["clr","sv","ls"].forEach(i=>$("#"+i).hidden=true);startReview()}else loadCat(false);
+if(RV){["clr","sv","ls"].forEach(i=>$("#"+i).hidden=true);addEventListener("hashchange",()=>location.reload());startReview()}else loadCat(false);
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{})}
 if(LIVE&&API.indexOf("PASTE")>=0)note("Setup not finished: paste your Apps Script web app URL into index.html (the API line).",1);
 </script>
