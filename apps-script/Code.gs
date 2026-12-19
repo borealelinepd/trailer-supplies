@@ -561,7 +561,7 @@ function mailRecord_(f, kind, token, s, toOverride) {
       text = 'Trailer supplies order for ' + where + '.\nSubmitted by: ' + who + (reviewed ? '\nReviewed by: ' + f.Supervisor : '') + '\nThe PDF is attached.\n';
       htm = '<p>Trailer supplies order for <b>' + html_(where) + '</b>.<br>Submitted by: ' + html_(who) + (reviewed ? '<br><b>Reviewed by: ' + html_(f.Supervisor) + '</b>' : '') + '<br>The PDF is attached.</p>';
     }
-    MailApp.sendEmail({ to: to, subject: subject, body: text, htmlBody: htm, name: c.sender, attachments: [pdf] });
+    sendMail_(f, s, { to: to, subject: subject, body: text, htmlBody: htm, name: c.sender, attachments: [pdf] }); // WorkerEmail.gs
     return 'sent';
   } catch (e) {
     console.error(e);
