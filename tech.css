@@ -36,6 +36,7 @@ label.chk{flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-s
 .badge.filled{border-color:var(--ok);color:var(--ok)}
 .badge.stale,.badge.hidden{border-color:var(--mut);color:var(--mut)}
 .meta{color:var(--mut);font-size:.88rem;margin-top:4px}
+.meta.seen{color:var(--ok);font-weight:600}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 table{border-collapse:collapse;width:100%;margin-top:8px;font-size:.92rem}
 th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}
