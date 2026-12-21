@@ -23,7 +23,7 @@ h2{font-size:1rem;margin:22px 0 8px}
 #sbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#sbar span{padding:5px 10px;border-radius:99px;font-size:.8rem;font-weight:600;white-space:nowrap}
 #sv,#ls{border:1.5px solid var(--line)}#sv{color:var(--mut)}#ls.ok{border-color:var(--ok)}#ls.wait{background:var(--ac);color:var(--acink);border-color:var(--ac)}
 #brand{background:#fff;border-radius:8px;padding:4px 7px;flex:none}#brand img{display:block;height:46px;width:auto}
-#cneed,#rjb,#inst{border:2px solid var(--ac);background:var(--sf);padding:10px 12px;border-radius:8px;margin:0 0 10px;display:grid;gap:8px}
+#cneed,#rjb,#inst,#moved{border:2px solid var(--ac);background:var(--sf);padding:10px 12px;border-radius:8px;margin:0 0 10px;display:grid;gap:8px}
 #proto{margin:28px 0 8px;color:var(--mut);font-size:.85rem}
 #clr{padding:8px 12px;font-size:.85rem;white-space:nowrap}
 #chk{border:2px solid var(--ac);background:var(--sf);padding:10px 12px;border-radius:8px;margin:0 0 10px}
@@ -74,6 +74,7 @@ output.max{color:var(--bad)}
 <div class="w">
 <header><a class="hubback" href="/" aria-label="All apps">‹ Apps</a><div id="brand"><img id="logo" alt="Boreal E-line Pump Down" width="60" height="46"></div><h1>Trailer supplies request</h1><button class="btn alt" id="clr">Clear form</button></header>
 <div id="sbar"><span id="st" role="status">Online</span><span id="sv"></span><span id="ls" role="status"></span><a id="hlp" href="help.html">How to use</a><small id="ver" style="align-self:center;opacity:.6;font-size:.75rem"></small></div>
+<div id="moved" hidden><strong>Trailer Lists has moved to trailers.borealpd.com</strong><span id="movedtx">Tap Move my list. It opens the new address with the list you're building, so nothing is lost. Sign in there with your unit email, then install it from the box at the top.</span><span><button type="button" class="btn" id="movego">Move my list</button></span></div>
 <div id="inst" hidden><strong>Install the form on your phone</strong><span id="insttx"></span><span><button type="button" class="btn" id="instgo">Install</button> <button type="button" class="btn alt" id="instx">Not now</button></span></div>
 <div id="cneed" role="alert" hidden><strong>Access code needed to send your waiting request.</strong><label>Access code<input id="code2" type="password" autocomplete="off" autocapitalize="off" autocorrect="off"></label><p id="cmsg2" style="color:var(--bad);font-weight:600;margin:0" hidden></p><button type="button" class="btn" id="csend">Enter code and send</button></div>
 <div id="rjb" role="alert" hidden><strong id="rjt"></strong><p id="rjm" style="margin:0"></p><span><button type="button" class="btn" id="rjfix">Fix request</button> <button type="button" class="btn alt" id="rjtry">Try again</button></span></div>
@@ -284,6 +285,14 @@ addEventListener("appinstalled",()=>{dp=null;$("#inst").hidden=true});
 $("#instgo").onclick=async()=>{if(!dp)return;dp.prompt();try{await dp.userChoice}catch(e){}dp=null;inst()};
 $("#instx").onclick=()=>{sv("tsr-instx",1);$("#inst").hidden=true};
 inst();
+// Moved to borealpd.com (Dec 2026). This old address keeps working: requests still waiting here send from here.
+// Move my list opens the new address with the draft list, item list and last-sent note in the address (#move=...).
+const MOVED_TO="https://trailers.borealpd.com/";
+function movedBox(){const m=$("#moved");m.hidden=RV;if(RV)return;$("#inst").hidden=true;const w=ld("tsr-out",[]).filter(r=>!r.reject).length;
+$("#movego").disabled=w>0;$("#movedtx").textContent=w?`${w} request${w>1?"s are":" is"} still waiting to send from here. Keep this open with signal until it says sent, then tap Move my list.`:"Tap Move my list. It opens the new address with the list you're building, so nothing is lost. Sign in there with your unit email, then install it from the box at the top."}
+$("#movego").onclick=()=>{const keys={};["tsr-draft","tsr-last","tsr-code","tsr-cat","tsr-set"].forEach(k=>{const v=localStorage.getItem(k);if(v!=null)keys[k]=v});
+location.href=MOVED_TO+"#move="+btoa(unescape(encodeURIComponent(JSON.stringify({app:"trailer",at:Date.now(),keys})))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+movedBox();setInterval(movedBox,3000);
 async function loadCat(force){
 let c=ld("tsr-cat",null);const fresh_=c&&c.items&&Date.now()-c.at<(c.hours||24)*36e5;
 if(!navigator.onLine||(fresh_&&!force))return false;
