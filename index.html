@@ -23,6 +23,13 @@ h2{font-size:1rem;margin:22px 0 8px}
 #sbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#sbar span{padding:5px 10px;border-radius:99px;font-size:.8rem;font-weight:600;white-space:nowrap}
 #sv,#ls{border:1.5px solid var(--line)}#sv{color:var(--mut)}#ls.ok{border-color:var(--ok)}#ls.wait{background:var(--ac);color:var(--acink);border-color:var(--ac)}
 #brand{background:#fff;border-radius:8px;padding:4px 7px;flex:none}#brand img{display:block;height:46px;width:auto}
+#mine{border:1.5px solid var(--line);background:var(--sf);padding:10px 12px;border-radius:8px;margin:0 0 10px;display:grid;gap:6px}
+#mine .mh{display:flex;justify-content:space-between;align-items:center;gap:8px}#mine .mh .btn{min-height:32px;padding:4px 10px;font-size:.85rem}
+#minel{list-style:none;margin:0;padding:0;display:grid;gap:6px}#minel li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:.9rem}
+#minel .tag{font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:99px;border:1.5px solid var(--line);white-space:nowrap}
+#minel .seen .tag{background:var(--ac);color:var(--acink);border-color:var(--ac)}#minel .filled .tag{border-color:var(--ok);color:var(--ok)}
+#minel .tech .tag{border-color:var(--ink)}#minel small,.mi{color:var(--mut);font-size:.8rem;margin:0}
+#pushbox{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:8px;font-size:.88rem}#pushbox[hidden]{display:none}
 #cneed,#rjb,#inst{border:2px solid var(--ac);background:var(--sf);padding:10px 12px;border-radius:8px;margin:0 0 10px;display:grid;gap:8px}
 #proto{margin:28px 0 8px;color:var(--mut);font-size:.85rem}
 #clr{padding:8px 12px;font-size:.85rem;white-space:nowrap}
@@ -88,6 +95,7 @@ sessionStorage.setItem("tsr-moved","1")}catch(e){}})();
 <div class="w">
 <header><a class="hubback" href="https://borealpd.com/" aria-label="All apps">‹ Apps</a><div id="brand"><img id="logo" alt="Boreal E-line Pump Down" width="60" height="46"></div><h1>Trailer supplies request</h1><button class="btn alt" id="clr">Clear form</button></header>
 <div id="sbar"><span id="st" role="status">Online</span><span id="sv"></span><span id="ls" role="status"></span><a id="hlp" href="help.html">How to use</a><a id="techl" href="lists.html" hidden style="font-size:14px;font-weight:700;display:inline-flex;align-items:center;min-height:32px;padding:0 4px">Tech: lists &amp; items</a><small id="ver" style="align-self:center;opacity:.6;font-size:.75rem"></small></div>
+<section id="mine" hidden aria-labelledby="mineh"><div class="mh"><b id="mineh">Your lists</b><button type="button" class="btn alt" id="minere">Refresh</button></div><ul id="minel"></ul><p id="mineinfo" class="mi"></p><div id="pushbox" hidden><span id="pushtx">Get a notification on this phone when the tech team sees or fills your list.</span><button type="button" class="btn" id="pushgo">Turn on notifications</button></div></section>
 <div id="inst" hidden><strong>Install the form on your phone</strong><span id="insttx"></span><span><button type="button" class="btn" id="instgo">Install</button> <button type="button" class="btn alt" id="instx">Not now</button></span></div>
 <div id="cneed" role="alert" hidden><strong>Access code needed to send your waiting request.</strong><label>Access code<input id="code2" type="password" autocomplete="off" autocapitalize="off" autocorrect="off"></label><p id="cmsg2" style="color:var(--bad);font-weight:600;margin:0" hidden></p><button type="button" class="btn" id="csend">Enter code and send</button></div>
 <div id="rjb" role="alert" hidden><strong id="rjt"></strong><p id="rjm" style="margin:0"></p><span><button type="button" class="btn" id="rjfix">Fix request</button> <button type="button" class="btn alt" id="rjtry">Try again</button></span></div>
@@ -132,7 +140,7 @@ const API="https://api.borealpd.com/trailer";
 const signedOut=j=>j&&(j.code==="signed_out"||j.code==="no_access");
 const resign=()=>{try{window.BorealSignin&&BorealSignin.check(true)}catch(e){}};
 // Bump APP_VERSION whenever index.html changes (and the CACHE number in sw.js), so it is easy to see which version a phone has.
-const APP_VERSION="2.1";
+const APP_VERSION="2.2";
 const LIVE=/^https?:\/\//.test(API);
 const RT=LIVE?((location.hash.match(/^#r=([0-9a-f]{64})$/)||[])[1]||""):"";const RV=!!RT;
 const TP=LIVE?"":TP;
@@ -243,7 +251,7 @@ sv("tsr-out",keep);if(L&&sent.some(r=>r.id===L.id)){L.sent=Date.now();sv("tsr-la
 busy=true;let retry=false;
 try{for(const r of ld("tsr-out",[]).filter(x=>!x.reject)){let j;
 try{j=await post({action:"submit",id:r.id,code:r.code||"",h:r.h,lines:r.lines.map(l=>({k:l.k,qty:l.qty})),extra:r.extra})}catch(e){retry=true;break}
-if(j&&j.ok){upd(r.id,()=>false);const L=ld("tsr-last",null);if(L&&L.id===r.id){L.sent=Date.now();sv("tsr-last",L)}}
+if(j&&j.ok){upd(r.id,()=>false);window.tsrMineSoon&&tsrMineSoon();const L=ld("tsr-last",null);if(L&&L.id===r.id){L.sent=Date.now();sv("tsr-last",L)}}
 else if(!j||!j.code||j.code==="busy"||j.code==="server"||signedOut(j)){retry=true;break}
 else if(j.code==="code"){sv("tsr-code","");upd(r.id,x=>{x.reject="code"})}
 else upd(r.id,x=>{x.reject=j.code;x.why=j.message||"The server could not accept it."})}}
@@ -336,6 +344,61 @@ try{if(JSON.parse(localStorage.getItem("tsr-tech-me")||"null")?.v?.tech)L.hidden
 let done=false;const ask=()=>{if(done||!(window.BorealSignin&&BorealSignin.user))return;done=true;
 fetch("https://api.borealpd.com/trailer/tech/me",{credentials:"include",cache:"no-store"}).then(r=>r.json()).then(j=>{if(j&&j.ok){L.hidden=!j.tech;try{localStorage.setItem("tsr-tech-me",JSON.stringify({at:Date.now(),v:j}))}catch(e){}}}).catch(()=>{})};
 window.addEventListener("borealsignin",ask);setTimeout(ask,1500)})();
+</script>
+<script>
+// "Your lists": where the lists sent from this sign-in are at (with the supervisor, sent to the tech team, a tech is on it,
+// filled), from the Boreal API (/trailer/mine), plus phone notifications when a tech is on it or fills it.
+// The last answer is kept for no-signal days. Hidden on the supervisor review page.
+(function(){
+const API2="https://api.borealpd.com",box=document.getElementById("mine");if(!box||/^#r=/.test(location.hash))return;
+const $m=s=>document.querySelector(s),KEY="tsr-mine";
+const TAG={supervisor:"With supervisor",tech:"Sent to tech team",seen:"Tech is on it",filled:"Filled"};
+function draw(lists,info){const ul=$m("#minel");ul.textContent="";
+  (lists||[]).slice(0,5).forEach(l=>{const li=document.createElement("li");li.className=l.state;
+    const t=document.createElement("span");t.className="tag";t.textContent=TAG[l.state]||l.state;
+    const w=document.createElement("span");w.textContent="Trailer "+l.trailer+(l.at?" · sent "+l.at:"");
+    const d=document.createElement("small");
+    d.textContent=l.state==="seen"?l.seenBy+" has it ("+l.seenAt+")":l.state==="filled"?"by "+l.filledBy+(l.filledAt?", "+l.filledAt:""):"";
+    li.append(t,w);if(d.textContent)li.append(d);ul.append(li)});
+  box.hidden=!(lists&&lists.length);$m("#mineinfo").textContent=info||""}
+function cached(){try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){return null}}
+let who="";
+async function load(){const u=window.BorealSignin&&BorealSignin.user;if(!u)return;
+  // Phones are shared: a different sign-in never sees the last person's lists.
+  const c=cached();if(c&&c.who===u.email)draw(c.lists,"");else draw([],"");who=u.email;
+  try{const j=await(await fetch(API2+"/trailer/mine",{credentials:"include",cache:"no-store"})).json();
+    if(j&&j.ok){draw(j.lists,"");try{localStorage.setItem(KEY,JSON.stringify({who:u.email,at:Date.now(),lists:j.lists}))}catch(e){}}}
+  catch(e){if(c&&c.who===u.email)draw(c.lists,"No signal: as of "+new Date(c.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+".")}
+  pushUi()}
+// ---- notifications ----
+const canPush="serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const ios=/iPhone|iPad/.test(navigator.userAgent),standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+const b64=s=>{const t=s.replace(/-/g,"+").replace(/_/g,"/"),r=atob(t+"===".slice((t.length+3)%4));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function subbed(){try{const r=await navigator.serviceWorker.ready;return !!(await r.pushManager.getSubscription())}catch(e){return false}}
+async function pushUi(){const pb=$m("#pushbox"),tx=$m("#pushtx"),go=$m("#pushgo");
+  if(box.hidden){pb.hidden=true;return}
+  if(!canPush){pb.hidden=!ios;if(ios){go.hidden=true;tx.textContent="For notifications on iPhone: Share > Add to Home Screen, then open the form from there."}return}
+  go.hidden=false;if(Notification.permission==="denied"){pb.hidden=false;go.hidden=true;tx.textContent="Notifications are blocked for this site in the phone's settings.";return}
+  pb.hidden=Notification.permission==="granted"&&await subbed()}
+async function turnOn(){const go=$m("#pushgo"),tx=$m("#pushtx");go.disabled=true;
+  try{if(await Notification.requestPermission()!=="granted"){tx.textContent="Notifications were not allowed.";return}
+    const k=await(await fetch(API2+"/push/key",{credentials:"include"})).json();
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(k.publicKey)});
+    const j=await(await fetch(API2+"/push/subscribe",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON()})})).json();
+    if(!j.ok)throw new Error(j.error||"not saved");
+    tx.textContent="Notifications are on for this phone.";setTimeout(pushUi,3000)}
+  catch(e){tx.textContent="Couldn't turn on notifications"+(navigator.onLine?"":" (no signal)")+". Try again later."}
+  finally{go.disabled=false}}
+$m("#pushgo").addEventListener("click",turnOn);
+$m("#minere").addEventListener("click",load);
+window.addEventListener("borealsignin",e=>{if(!e.detail){who="";draw([],"");try{localStorage.removeItem(KEY)}catch(x){}}else if(e.detail.email!==who)load()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+setInterval(()=>{if(!document.hidden)load()},120000);
+// After a send, check again shortly so the new list shows.
+let t=0;window.tsrMineSoon=()=>{clearTimeout(t);t=setTimeout(load,4000)};
+setTimeout(load,1500);
+})();
 </script>
 </body>
 </html>

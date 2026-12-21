@@ -39,7 +39,7 @@ const LABEL = { tofill: "To fill", waiting: "Waiting for supervisor", filled: "F
 
 function matches(l, q) {
   if (!q) return true;
-  const hay = [l.trailer, l.unit, l.pad, l.client, l.by, l.sup, l.filledBy, l.extra, ...l.lines.map((x) => x.item + " " + x.part)].join(" ").toLowerCase();
+  const hay = [l.trailer, l.unit, l.pad, l.client, l.by, l.sup, l.filledBy, l.seenBy, l.extra, ...l.lines.map((x) => x.item + " " + x.part)].join(" ").toLowerCase();
   return q.split(/\s+/).every((w) => hay.includes(w));
 }
 
@@ -56,20 +56,27 @@ function card(l) {
       lastC = x.c;
     }
   }
-  const n = l.lines.reduce((a, x) => a + 1, 0);
+  const n = l.lines.length;
+  // "I'm on it": the sender's form shows who has the list, and their phone gets a notification.
+  const onIt = l.state === "filled" || l.state === "stale" ? ""
+    : l.seenAt ? `<button type="button" class="btn alt" data-a="unseen" ${busy ? "disabled" : ""}>Not on it</button>`
+    : `<button type="button" class="btn" data-a="seen" ${busy ? "disabled" : ""}>I'm on it</button>`;
+  const seen = l.seenAt && l.state !== "filled" ? `<div class="meta seen">✓ ${esc(l.seenBy || "Tech")} is on it (since ${esc(l.seenAt)}). The sender can see this.</div>` : "";
   const mark = l.state === "filled"
     ? `<button type="button" class="btn alt" data-a="unfill" ${busy ? "disabled" : ""}>Not filled after all</button>`
     : l.state === "stale" ? "" : `<button type="button" class="btn" data-a="fill" ${busy ? "disabled" : ""}>Mark filled</button>`;
   return `<article class="card ${l.state}" data-id="${esc(l.id)}">
-    <h3>Trailer ${esc(l.trailer)}${l.unit ? " · Unit " + esc(l.unit) : l.techOnly ? " · Tech team" : ""} <span class="badge ${l.state}">${LABEL[l.state]}</span></h3>
+    <h3>Trailer ${esc(l.trailer)}${l.unit ? " · Unit " + esc(l.unit) : l.techOnly ? " · Tech team" : ""} <span class="badge ${l.state}">${l.state === "tofill" && l.seenAt ? "On it" : LABEL[l.state]}</span></h3>
     ${where ? `<div class="meta">${esc(where)}</div>` : ""}
     ${who ? `<div class="meta">${esc(who)}</div>` : ""}
     ${times ? `<div class="meta">${esc(times)}</div>` : ""}
+    ${seen}
     ${open ? `<table><thead><tr><th>Category</th><th>Item</th><th>Part #</th><th style="text-align:right">Qty</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="small">No items from the list.</td></tr>'}</tbody></table>`
       + (l.extra ? `<p style="margin:8px 0 0;white-space:pre-wrap"><b>Additional items:</b> ${esc(l.extra)}</p>` : "") : ""}
     <div class="acts">
       <button type="button" class="btn alt" data-a="toggle" aria-expanded="${open}">${open ? "Hide items" : `Show items (${n}${l.extra ? " + extra" : ""})`}</button>
       <button type="button" class="btn alt" data-a="pdf">PDF</button>
+      ${onIt}
       ${mark}
     </div>
   </article>`;
@@ -134,6 +141,18 @@ async function setFilled(id, filled) {
   finally { STATE.busy.delete(id); render(); }
 }
 
+async function setSeen(id, seen) {
+  STATE.busy.add(id); render();
+  try {
+    const j = await apiPost("/tech/seen", { id, seen });
+    if (!j.ok) { toast(j.message || "Couldn't save that."); return; }
+    const i = STATE.lists.findIndex((l) => l.id === id);
+    if (i >= 0) STATE.lists[i] = j.list;
+    toast(seen ? `Trailer ${j.list.trailer}: the sender can see you're on it.` : `Trailer ${j.list.trailer}: no longer marked as yours.`);
+  } catch (e) { toast("No signal. Try again once you have a connection."); }
+  finally { STATE.busy.delete(id); render(); }
+}
+
 $("#out").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-a]"); if (!b) return;
   const id = b.closest("article").dataset.id;
@@ -141,6 +160,8 @@ $("#out").addEventListener("click", (e) => {
   else if (b.dataset.a === "pdf") openPdf(id, b);
   else if (b.dataset.a === "fill") setFilled(id, true);
   else if (b.dataset.a === "unfill") setFilled(id, false);
+  else if (b.dataset.a === "seen") setSeen(id, true);
+  else if (b.dataset.a === "unseen") setSeen(id, false);
 });
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
   STATE.view = b.dataset.v;
