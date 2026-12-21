@@ -69,10 +69,24 @@ output.max{color:var(--bad)}
 .hubback{display:inline-flex;align-items:center;min-height:44px;padding-right:6px;font-weight:600;font-size:15px;color:inherit;text-decoration:none;white-space:nowrap}
 #hlp{font-size:14px;font-weight:600;color:inherit;display:inline-flex;align-items:center;min-height:32px;padding:0 4px}
 </style>
+<script>
+/* Saved entries carried over from the old address (borealelinepd.github.io/trailer-supplies) by its
+   "Move to borealpd.com" button: #move=<base64url JSON> holds the draft list, the item list it was built from (so no item drops off before the new list loads) and the last-sent note.
+   Saved here before the sign-in check, so nothing is lost if the sign-in page opens first. */
+(function(){var m=location.hash.match(/^#move=([A-Za-z0-9_-]+)$/);if(!m)return;
+history.replaceState(null,"",location.pathname+location.search);
+try{var b=m[1].replace(/-/g,"+").replace(/_/g,"/");var j=JSON.parse(decodeURIComponent(escape(atob(b))));
+if(!j||j.app!=="trailer"||!j.keys||!(Date.now()-j.at<864e5))return;
+var cur=null;try{cur=JSON.parse(localStorage.getItem("tsr-draft"))}catch(e){}
+var has=cur&&cur.q&&Object.keys(cur.q).length;
+if(has&&!confirm("Replace the list on this phone with the one from the old address?"))return;
+["tsr-draft","tsr-last","tsr-code","tsr-cat","tsr-set"].forEach(function(k){if(typeof j.keys[k]==="string")localStorage.setItem(k,j.keys[k])});
+sessionStorage.setItem("tsr-moved","1")}catch(e){}})();
+</script>
 </head>
 <body>
 <div class="w">
-<header><a class="hubback" href="/" aria-label="All apps">‹ Apps</a><div id="brand"><img id="logo" alt="Boreal E-line Pump Down" width="60" height="46"></div><h1>Trailer supplies request</h1><button class="btn alt" id="clr">Clear form</button></header>
+<header><a class="hubback" href="https://borealpd.com/" aria-label="All apps">‹ Apps</a><div id="brand"><img id="logo" alt="Boreal E-line Pump Down" width="60" height="46"></div><h1>Trailer supplies request</h1><button class="btn alt" id="clr">Clear form</button></header>
 <div id="sbar"><span id="st" role="status">Online</span><span id="sv"></span><span id="ls" role="status"></span><a id="hlp" href="help.html">How to use</a><small id="ver" style="align-self:center;opacity:.6;font-size:.75rem"></small></div>
 <div id="inst" hidden><strong>Install the form on your phone</strong><span id="insttx"></span><span><button type="button" class="btn" id="instgo">Install</button> <button type="button" class="btn alt" id="instx">Not now</button></span></div>
 <div id="cneed" role="alert" hidden><strong>Access code needed to send your waiting request.</strong><label>Access code<input id="code2" type="password" autocomplete="off" autocapitalize="off" autocorrect="off"></label><p id="cmsg2" style="color:var(--bad);font-weight:600;margin:0" hidden></p><button type="button" class="btn" id="csend">Enter code and send</button></div>
@@ -109,11 +123,16 @@ output.max{color:var(--bad)}
 
 <button id="up" aria-label="Back to top" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
 
+<script>window.BOREAL_SIGNIN={signinPage:/-test\.borealpd\.com$/.test(location.hostname)?'https://test.borealpd.com/signin/':'https://borealpd.com/signin/',mount:'header',test:/-test\.borealpd\.com$/.test(location.hostname)}</script>
+<script src="boreal-signin.js"></script>
 <script>
 const $=s=>document.querySelector(s);
-const API="https://script.google.com/macros/s/AKfycbxcSrbOLwmPi5IE0VGPVkYM0QXfOCC5BhrreaWdUGmEuEQKdJA3jHcqVQbLDD6rKWA0sA/exec";
+// Boreal API Worker (api.borealpd.com) does what the Google script did: item list, saving to Airtable, PDF emails from pdforms.
+const API="https://api.borealpd.com/trailer";
+const signedOut=j=>j&&(j.code==="signed_out"||j.code==="no_access");
+const resign=()=>{try{window.BorealSignin&&BorealSignin.check(true)}catch(e){}};
 // Bump APP_VERSION whenever index.html changes (and the CACHE number in sw.js), so it is easy to see which version a phone has.
-const APP_VERSION="1.0";
+const APP_VERSION="2.0";
 const LIVE=/^https?:\/\//.test(API);
 const RT=LIVE?((location.hash.match(/^#r=([0-9a-f]{64})$/)||[])[1]||""):"";const RV=!!RT;
 const TP=LIVE?"":TP;
@@ -213,7 +232,7 @@ if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Tap again to clear";ct=setTime
 clearTimeout(ct);delete b.dataset.arm;b.textContent="Clear form";
 S=fresh();last=null;save();drawHdr();$("#x").value="";$("#msg").style.display="none";list();bar();show(false)};
 const upd=(id,fn)=>{const ob=ld("tsr-out",[]),r=ob.find(x=>x.id===id);if(!r)return;const keep=fn(r);sv("tsr-out",keep===false?ob.filter(x=>x.id!==id):ob)};
-async function post(b){const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(b)});return r.json()}
+async function post(b){const r=await fetch(API+(b.action==="forward"?"/forward":"/submit"),{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json();if(signedOut(j))resign();return j}
 let busy=false,again;
 async function flush(){status();if(!navigator.onLine||busy||!ld("tsr-out",[]).length)return;
 if(!LIVE){
@@ -225,7 +244,7 @@ busy=true;let retry=false;
 try{for(const r of ld("tsr-out",[]).filter(x=>!x.reject)){let j;
 try{j=await post({action:"submit",id:r.id,code:r.code||"",h:r.h,lines:r.lines.map(l=>({k:l.k,qty:l.qty})),extra:r.extra})}catch(e){retry=true;break}
 if(j&&j.ok){upd(r.id,()=>false);const L=ld("tsr-last",null);if(L&&L.id===r.id){L.sent=Date.now();sv("tsr-last",L)}}
-else if(!j||!j.code||j.code==="busy"||j.code==="server"){retry=true;break}
+else if(!j||!j.code||j.code==="busy"||j.code==="server"||signedOut(j)){retry=true;break}
 else if(j.code==="code"){sv("tsr-code","");upd(r.id,x=>{x.reject="code"})}
 else upd(r.id,x=>{x.reject=j.code;x.why=j.message||"The server could not accept it."})}}
 finally{busy=false;status();clearTimeout(again);if(retry)again=setTimeout(flush,20000)}}
@@ -287,7 +306,7 @@ inst();
 async function loadCat(force){
 let c=ld("tsr-cat",null);const fresh_=c&&c.items&&Date.now()-c.at<(c.hours||24)*36e5;
 if(!navigator.onLine||(fresh_&&!force))return false;
-try{const j=await (await fetch(API+"?action=catalog")).json();if(!j.ok)return false;
+try{const j=await (await fetch(API+"/catalog",{credentials:"include",cache:"no-store"})).json();if(signedOut(j))resign();if(!j.ok)return false;
 sv("tsr-cat",{at:Date.now(),hours:j.settings.refreshHours,items:j.items,v:j.v||""});showVer();sv("tsr-set",{req:!!j.settings.requireCode});
 const before=JSON.stringify(ITEMS.map(i=>i.k));setCat(j.items);
 for(const k of Object.keys(S.q)){if(!BY[k])delete S.q[k];else S.q[k]=Math.min(S.q[k],BY[k].m)}
@@ -296,19 +315,19 @@ async function startReview(){
 const b=$("#rvb");b.hidden=false;b.textContent="Loading the request…";
 if(!ITEMS.length)await loadCat(true);
 if(!ITEMS.length){b.textContent="Couldn’t load the item list. Check your connection and open the link again.";return}
-let j;try{j=await (await fetch(API+"?action=review&t="+RT)).json()}catch(e){b.textContent="Couldn’t load the request. Check your connection and open the link again.";return}
+let j;try{j=await (await fetch(API+"/review?t="+RT,{credentials:"include",cache:"no-store"})).json();if(signedOut(j)){resign();return}}catch(e){b.textContent="Couldn’t load the request. Check your connection and open the link again.";return}
 if(!j||!j.ok){b.textContent=(j&&j.message)||"This link is not valid.";["pick","bar","hdr"].forEach(i=>$("#"+i).hidden=true);$("#x").closest("label").hidden=true;return}
 const q=j.request;S.h={...q.h,tech:true};S.h.email=dest(S.h);S.q={};let miss=0;for(const l of q.lines){if(BY[l.k])S.q[l.k]=Math.min(l.qty,BY[l.k].m);else miss++}S.x=q.extra||"";
 b.innerHTML="<strong>Supervisor review.</strong> This request came from unit "+E(q.h.unit||"")+(q.at?", submitted "+E(q.at):"")+". Change anything that needs fixing, then send it to the tech team. It has not gone to them yet."+(miss?" "+miss+" item(s) are no longer on the list and were left off.":"")+
 (j.newer&&/^[0-9a-f]{64}$/.test(j.newer.t)?'<p style="margin:8px 0 0;padding:8px;border:2px solid #c62828;border-radius:6px"><strong>This is not the newest request.</strong> The crew sent a newer one for this trailer'+(j.newer.at?" on "+E(j.newer.at):"")+'. <a href="#r='+j.newer.t+'">Open the newest request</a> unless you really mean to send this older one.</p>':"")+
 (!j.newer&&j.older?'<p style="margin:8px 0 0">'+j.older+' older request'+(j.older>1?"s":"")+' for this trailer '+(j.older>1?"are":"is")+' also waiting. This is the newest one.</p>':"");
 drawHdr();$("#x").value=S.x;list();bar()}
-function showVer(){const c=ld("tsr-cat",null);$("#ver").textContent="Form v"+APP_VERSION+(c&&c.v?" · Script v"+c.v:"")}
+function showVer(){const c=ld("tsr-cat",null);$("#ver").textContent="Form v"+APP_VERSION}
 showVer();
 if(LIVE){
 if(RV){["clr","sv","ls"].forEach(i=>$("#"+i).hidden=true);addEventListener("hashchange",()=>location.reload());startReview()}else loadCat(false);
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{})}
-if(LIVE&&API.indexOf("PASTE")>=0)note("Setup not finished: paste your Apps Script web app URL into index.html (the API line).",1);
+if(sessionStorage.getItem("tsr-moved")){sessionStorage.removeItem("tsr-moved");note("Your list from the old address is here. Install this version from the box above if it shows, and use it from now on.",0)}
 </script>
 </body>
 </html>

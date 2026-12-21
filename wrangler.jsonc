@@ -1,0 +1,15 @@
+// Cloudflare settings for Trailer Lists (trailer supplies request form). Cloudflare reads this on every push
+// to the branch it builds from (cloudflare). The form is plain files: Cloudflare just serves this folder.
+// The server side (item list, saving to Airtable, PDF emails from pdforms) is the Boreal API Worker:
+// api.borealpd.com/trailer/... (repo boreal-api, src/apps/trailer.js). The apps-script folder is the old Google
+// script, kept for the old address (borealelinepd.github.io/trailer-supplies) until crews have moved.
+{
+  "name": "trailer-supplies",
+  "compatibility_date": "2026-12-01",
+  // html_handling "none" keeps addresses as on GitHub Pages (help.html stays help.html); _redirects serves index.html for /.
+  "assets": { "directory": "./", "html_handling": "none" },
+  // trailers-test = test copy (every email goes only to the test address). trailers.borealpd.com is added at the switch.
+  "routes": [
+    { "pattern": "trailers-test.borealpd.com", "custom_domain": true }
+  ]
+}
