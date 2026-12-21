@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trailer list items (tech)</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14181a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="tech.css">
+</head>
+<body>
+<div class="w">
+<header><a class="back" href="./">‹ Form</a><h1>Trailer list items</h1></header>
+<nav class="tabs" aria-label="Tech pages"><a href="lists.html">Lists</a><a href="items.html" aria-current="page">Items</a></nav>
+<div id="gate" class="note err" role="alert" hidden></div>
+<main id="main" hidden>
+  <div id="oldph" class="note" hidden><span id="oldtx"></span> <button type="button" class="btn" id="oldgo">Copy photos to Cloudflare</button></div>
+  <div class="bar">
+    <button type="button" class="btn" id="add">Add item</button>
+    <label class="chk"><input type="checkbox" id="showoff"> Show items hidden from the form</label>
+  </div>
+  <input id="q" type="search" placeholder="Search by name or part number" aria-label="Search items" autocomplete="off">
+  <div id="chips"></div>
+  <p id="info" class="small" role="status"></p>
+  <div id="out"></div>
+</main>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgt">
+<form method="dialog" id="f" novalidate>
+  <h2 id="dlgt" class="full">Item</h2>
+  <label class="full">Item name *<input id="fn" maxlength="120" required autocomplete="off"></label>
+  <label>Category *<input id="fc" list="cats" maxlength="40" required autocomplete="off" placeholder="Pick or type a new one"></label>
+  <label>Note on the form<input id="ft" list="notes" maxlength="40" autocomplete="off" placeholder="e.g. If needed"></label>
+  <label class="full">Part number(s)<textarea id="fp" rows="2" maxlength="200"></textarea></label>
+  <label>Max quantity *<input id="fm" type="number" inputmode="numeric" min="1" max="9999" step="1" required></label>
+  <label>Order in steps of<input id="fs" type="number" inputmode="numeric" min="1" step="1" placeholder="1"></label>
+  <label class="chk full"><input type="checkbox" id="fa"> Show on the form</label>
+  <div class="full" id="phbox">
+    <div class="small" style="margin-bottom:6px">Photo</div>
+    <div class="photo"><span id="fimg"></span>
+      <span style="display:flex;flex-direction:column;gap:8px">
+        <label class="btn alt" style="flex-direction:row;color:var(--ink);font-size:1rem">Take or choose photo<input type="file" id="ffile" accept="image/*" hidden></label>
+        <button type="button" class="btn bad" id="frm">Remove photo</button>
+      </span>
+    </div>
+    <p id="phmsg" class="small" style="margin:6px 0 0"></p>
+  </div>
+  <p id="warn" class="note full" hidden></p>
+  <p id="ferr" class="note err full" role="alert" hidden></p>
+  <div class="full" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+    <button type="button" class="btn alt" id="fx">Cancel</button>
+    <button type="button" class="btn" id="fsave">Save</button>
+  </div>
+</form>
+</dialog>
+<datalist id="cats"></datalist><datalist id="notes"></datalist>
+
+<script>window.BOREAL_SIGNIN={signinPage:/-test\.borealpd\.com$/.test(location.hostname)?'https://test.borealpd.com/signin/':'https://borealpd.com/signin/',mount:'header',test:/-test\.borealpd\.com$/.test(location.hostname)}</script>
+<script src="boreal-signin.js"></script>
+<script src="tech.js"></script>
+<script>
+const S = { items: [], cats: [], notes: [], cat: "", photos: false, edit: null, pendingPhoto: null };
+const initials = (n) => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+const pic = (i) => i && i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : `<span class="ph" aria-hidden="true">${esc(initials(i ? i.n : ""))}</span>`;
+
+function render() {
+  const q = $("#q").value.trim().toLowerCase(), off = $("#showoff").checked;
+  $("#chips").innerHTML = ["", ...S.cats].map((c) => `<button type="button" class="chip" data-c="${esc(c)}" aria-pressed="${S.cat === c}">${c ? esc(c) : "All"}</button>`).join("");
+  const shown = S.items.filter((i) => (off || i.active) && (!S.cat || i.c === S.cat)
+    && (!q || q.split(/\s+/).every((w) => (i.n + " " + i.p + " " + i.c).toLowerCase().includes(w))));
+  $("#out").innerHTML = shown.length ? shown.map((i) => `<button type="button" class="it ${i.active ? "" : "off"}" data-id="${esc(i.id)}">
+      ${pic(i)}
+      <span><b>${esc(i.n)}</b><small>${esc(i.c)}${i.p ? " · " + esc(i.p) : ""}</small><small>Max ${esc(i.m)}${i.s > 1 ? " in steps of " + esc(i.s) : ""}${i.t ? " · " + esc(i.t) : ""}</small></span>
+      ${i.active ? "" : '<span class="badge hidden">Hidden</span>'}
+    </button>`).join("") : `<p class="empty">No items match.</p>`;
+  const old = S.items.filter((i) => i.oldPhoto).length;
+  $("#oldph").hidden = !(S.photos && old);
+  $("#oldtx").textContent = `${old} item photo${old === 1 ? " is" : "s are"} still only in Airtable.`;
+}
+
+async function refresh() {
+  $("#info").textContent = "Loading…";
+  let j = null;
+  try { j = await apiGet("/tech/items"); } catch (e) { j = null; }
+  if (j && j.ok) { Object.assign(S, { items: j.items, cats: j.categories, notes: j.notes, photos: j.photos }); save("tsr-tech-items", j); $("#info").textContent = `${j.items.length} items`; }
+  else {
+    const last = load("tsr-tech-items");
+    if (last && last.v) Object.assign(S, { items: last.v.items, cats: last.v.categories, notes: last.v.notes, photos: last.v.photos });
+    $("#info").textContent = j && j.message ? j.message : "No signal: showing the items from " + (last ? ago(last.at) : "before") + ". Changes need a connection.";
+  }
+  $("#cats").innerHTML = S.cats.map((c) => `<option value="${esc(c)}">`).join("");
+  $("#notes").innerHTML = S.notes.map((c) => `<option value="${esc(c)}">`).join("");
+  render();
+}
+
+function photoBox(i) {
+  $("#fimg").innerHTML = S.pendingPhoto ? `<img src="${S.pendingPhoto.url}" alt="New photo">` : pic(i);
+  $("#frm").hidden = !(i && i.img) || !!S.pendingPhoto;
+  $("#ffile").disabled = !S.photos;
+  $("#phmsg").textContent = !S.photos ? "Photo storage isn't set up yet, so photos can't be added for now."
+    : S.pendingPhoto ? "New photo: it's saved when you press Save." : "";
+}
+
+function openEditor(i) {
+  S.edit = i || null; S.pendingPhoto = null;
+  $("#dlgt").textContent = i ? "Change item" : "Add item";
+  $("#fn").value = i ? i.n : ""; $("#fc").value = i ? i.c : (S.cat || ""); $("#ft").value = i ? i.t : "";
+  $("#fp").value = i ? i.p : ""; $("#fm").value = i ? i.m : ""; $("#fs").value = i && i.s > 1 ? i.s : "";
+  $("#fa").checked = i ? i.active : true;
+  $("#ferr").hidden = true; $("#warn").hidden = true; $("#fsave").disabled = false;
+  photoBox(i);
+  $("#dlg").showModal();
+}
+
+// Makes the photo small (800 px on the long side, JPEG) so it loads fast on phones.
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = bad; im.src = url; });
+    const k = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.82));
+    const b64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(blob); });
+    return { data: b64, url: URL.createObjectURL(blob) };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+$("#ffile").addEventListener("change", async (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try { S.pendingPhoto = await shrink(f); } catch (err) { $("#phmsg").textContent = "That photo couldn't be opened. Try another one."; return; }
+  photoBox(S.edit);
+});
+
+$("#frm").addEventListener("click", async () => {
+  const i = S.edit; if (!i) return;
+  if (!confirm(`Remove the photo of “${i.n}”?`)) return;
+  try {
+    const j = await apiPost("/tech/photo-remove", { id: i.id });
+    if (!j.ok) { $("#phmsg").textContent = j.message || "Couldn't remove the photo."; return; }
+    Object.assign(i, j.item); S.edit = i; photoBox(i); render(); toast("Photo removed.");
+  } catch (err) { $("#phmsg").textContent = "No signal. Try again once you have a connection."; }
+});
+
+function warnRename() {
+  const i = S.edit;
+  const ch = i && ($("#fn").value.trim() !== i.n || $("#fc").value.trim() !== i.c);
+  $("#warn").hidden = !ch;
+  $("#warn").textContent = "Changing the name or category: crews who already picked this item in a list they haven't sent will need to pick it again.";
+}
+$("#fn").addEventListener("input", warnRename); $("#fc").addEventListener("input", warnRename);
+
+$("#fsave").addEventListener("click", async () => {
+  const body = { n: $("#fn").value, c: $("#fc").value, t: $("#ft").value, p: $("#fp").value, m: Number($("#fm").value), s: $("#fs").value ? Number($("#fs").value) : 1, active: $("#fa").checked };
+  if (S.edit) body.id = S.edit.id;
+  const err = (m) => { $("#ferr").textContent = m; $("#ferr").hidden = false; };
+  if (!body.n.trim()) return err("Enter the item name.");
+  if (!body.c.trim()) return err("Pick or type a category.");
+  if (!Number.isInteger(body.m) || body.m < 1) return err("Enter the max quantity (a whole number).");
+  $("#fsave").disabled = true; $("#ferr").hidden = true;
+  try {
+    const j = await apiPost("/tech/item", body);
+    if (!j.ok) { err(j.message || "Couldn't save the item."); return; }
+    let item = j.item;
+    if (S.pendingPhoto) {
+      const p = await apiPost("/tech/photo", { id: item.id, data: S.pendingPhoto.data });
+      if (p.ok) item = p.item; else toast("The item was saved, but the photo wasn't: " + (p.message || "try again."));
+    }
+    const k = S.items.findIndex((x) => x.id === item.id);
+    if (k >= 0) S.items[k] = item; else S.items.push(item);
+    if (item.c && !S.cats.includes(item.c)) S.cats.push(item.c);
+    if (item.t && !S.notes.includes(item.t)) S.notes.push(item.t);
+    $("#dlg").close(); render();
+    toast(body.id ? `Saved “${item.n}”. The form shows it within about 10 minutes.` : `Added “${item.n}”. The form shows it within about 10 minutes.`);
+  } catch (e2) { err("No signal. Your changes are still here: press Save again once you have a connection."); }
+  finally { $("#fsave").disabled = false; }
+});
+$("#fx").addEventListener("click", () => $("#dlg").close());
+
+$("#oldgo").addEventListener("click", async () => {
+  const b = $("#oldgo"); b.disabled = true;
+  try {
+    for (let n = 0; n < 50; n++) {
+      const j = await apiPost("/tech/import-photos", { n: 10 });
+      if (!j.ok) { toast(j.message || "Couldn't copy the photos."); break; }
+      $("#oldtx").textContent = `Copying… ${j.left} left.`;
+      if (!j.left || !j.done) { if (j.failed) toast(`${j.failed} photo(s) couldn't be copied.`); break; }
+    }
+  } catch (e) { toast("No signal. Try again once you have a connection."); }
+  b.disabled = false; refresh();
+});
+
+$("#out").addEventListener("click", (e) => { const b = e.target.closest(".it"); if (b) openEditor(S.items.find((i) => i.id === b.dataset.id)); });
+$("#chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) { S.cat = b.dataset.c; render(); } });
+$("#q").addEventListener("input", render); $("#showoff").addEventListener("change", render);
+$("#add").addEventListener("click", () => openEditor(null));
+
+techGate().then((ok) => { if (ok) { $("#main").hidden = false; refresh(); } });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

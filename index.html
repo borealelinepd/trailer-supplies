@@ -87,7 +87,7 @@ sessionStorage.setItem("tsr-moved","1")}catch(e){}})();
 <body>
 <div class="w">
 <header><a class="hubback" href="https://borealpd.com/" aria-label="All apps">‹ Apps</a><div id="brand"><img id="logo" alt="Boreal E-line Pump Down" width="60" height="46"></div><h1>Trailer supplies request</h1><button class="btn alt" id="clr">Clear form</button></header>
-<div id="sbar"><span id="st" role="status">Online</span><span id="sv"></span><span id="ls" role="status"></span><a id="hlp" href="help.html">How to use</a><small id="ver" style="align-self:center;opacity:.6;font-size:.75rem"></small></div>
+<div id="sbar"><span id="st" role="status">Online</span><span id="sv"></span><span id="ls" role="status"></span><a id="hlp" href="help.html">How to use</a><a id="techl" href="lists.html" hidden style="font-size:14px;font-weight:700;display:inline-flex;align-items:center;min-height:32px;padding:0 4px">Tech: lists &amp; items</a><small id="ver" style="align-self:center;opacity:.6;font-size:.75rem"></small></div>
 <div id="inst" hidden><strong>Install the form on your phone</strong><span id="insttx"></span><span><button type="button" class="btn" id="instgo">Install</button> <button type="button" class="btn alt" id="instx">Not now</button></span></div>
 <div id="cneed" role="alert" hidden><strong>Access code needed to send your waiting request.</strong><label>Access code<input id="code2" type="password" autocomplete="off" autocapitalize="off" autocorrect="off"></label><p id="cmsg2" style="color:var(--bad);font-weight:600;margin:0" hidden></p><button type="button" class="btn" id="csend">Enter code and send</button></div>
 <div id="rjb" role="alert" hidden><strong id="rjt"></strong><p id="rjm" style="margin:0"></p><span><button type="button" class="btn" id="rjfix">Fix request</button> <button type="button" class="btn alt" id="rjtry">Try again</button></span></div>
@@ -132,7 +132,7 @@ const API="https://api.borealpd.com/trailer";
 const signedOut=j=>j&&(j.code==="signed_out"||j.code==="no_access");
 const resign=()=>{try{window.BorealSignin&&BorealSignin.check(true)}catch(e){}};
 // Bump APP_VERSION whenever index.html changes (and the CACHE number in sw.js), so it is easy to see which version a phone has.
-const APP_VERSION="2.0";
+const APP_VERSION="2.1";
 const LIVE=/^https?:\/\//.test(API);
 const RT=LIVE?((location.hash.match(/^#r=([0-9a-f]{64})$/)||[])[1]||""):"";const RV=!!RT;
 const TP=LIVE?"":TP;
@@ -328,6 +328,14 @@ if(LIVE){
 if(RV){["clr","sv","ls"].forEach(i=>$("#"+i).hidden=true);addEventListener("hashchange",()=>location.reload());startReview()}else loadCat(false);
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{})}
 if(sessionStorage.getItem("tsr-moved")){sessionStorage.removeItem("tsr-moved");note("Your list from the old address is here. Install this version from the box above if it shows, and use it from now on.",0)}
+</script>
+<script>
+// Tech team only: a link to the tech pages (Lists, Items). The API decides who is tech; the last answer is kept for no-signal days.
+(function(){const L=document.getElementById("techl");if(!L)return;
+try{if(JSON.parse(localStorage.getItem("tsr-tech-me")||"null")?.v?.tech)L.hidden=false}catch(e){}
+let done=false;const ask=()=>{if(done||!(window.BorealSignin&&BorealSignin.user))return;done=true;
+fetch("https://api.borealpd.com/trailer/tech/me",{credentials:"include",cache:"no-store"}).then(r=>r.json()).then(j=>{if(j&&j.ok){L.hidden=!j.tech;try{localStorage.setItem("tsr-tech-me",JSON.stringify({at:Date.now(),v:j}))}catch(e){}}}).catch(()=>{})};
+window.addEventListener("borealsignin",ask);setTimeout(ask,1500)})();
 </script>
 </body>
 </html>

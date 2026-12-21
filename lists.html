@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trailer lists (tech)</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14181a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="tech.css">
+</head>
+<body>
+<div class="w">
+<header><a class="back" href="./">‹ Form</a><h1>Trailer lists</h1></header>
+<nav class="tabs" aria-label="Tech pages"><a href="lists.html" aria-current="page">Lists</a><a href="items.html">Items</a></nav>
+<div id="gate" class="note err" role="alert" hidden></div>
+<main id="main" hidden>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Which lists">
+      <button type="button" data-v="current" aria-pressed="true">Current</button>
+      <button type="button" data-v="past" aria-pressed="false">Past</button>
+    </div>
+    <select id="days" aria-label="How far back" hidden style="width:auto">
+      <option value="60">Last 60 days</option><option value="180">Last 6 months</option><option value="365">Last year</option>
+    </select>
+    <button type="button" class="btn alt" id="ref">Refresh</button>
+  </div>
+  <input id="q" type="search" placeholder="Search trailer, unit, location, name or item" aria-label="Search lists" autocomplete="off">
+  <p id="info" class="small" role="status"></p>
+  <div id="out"></div>
+</main>
+</div>
+<script>window.BOREAL_SIGNIN={signinPage:/-test\.borealpd\.com$/.test(location.hostname)?'https://test.borealpd.com/signin/':'https://borealpd.com/signin/',mount:'header',test:/-test\.borealpd\.com$/.test(location.hostname)}</script>
+<script src="boreal-signin.js"></script>
+<script src="tech.js"></script>
+<script>
+const STATE = { view: "current", lists: [], open: new Set(), busy: new Set() };
+const LABEL = { tofill: "To fill", waiting: "Waiting for supervisor", filled: "Filled", stale: "Never sent on" };
+
+function matches(l, q) {
+  if (!q) return true;
+  const hay = [l.trailer, l.unit, l.pad, l.client, l.by, l.sup, l.filledBy, l.extra, ...l.lines.map((x) => x.item + " " + x.part)].join(" ").toLowerCase();
+  return q.split(/\s+/).every((w) => hay.includes(w));
+}
+
+function card(l) {
+  const open = STATE.open.has(l.id), busy = STATE.busy.has(l.id);
+  const where = [l.pad, l.client].filter(Boolean).join(" · ");
+  const who = [l.by && "Sent by " + l.by, l.sup && "reviewed by " + l.sup].filter(Boolean).join(", ");
+  const times = [l.at && "Sent " + l.at, l.fwd && l.fwd !== l.at && "to tech " + l.fwd, l.filledAt && "filled " + l.filledAt + (l.filledBy ? " by " + l.filledBy : "")].filter(Boolean).join(" · ");
+  let rows = "";
+  if (open) {
+    let lastC = null;
+    for (const x of l.lines) {
+      rows += `<tr><td>${x.c !== lastC ? esc(x.c) : ""}</td><td>${esc(x.item)}</td><td>${esc(x.part)}</td><td class="q">${esc(x.qty)}</td></tr>`;
+      lastC = x.c;
+    }
+  }
+  const n = l.lines.reduce((a, x) => a + 1, 0);
+  const mark = l.state === "filled"
+    ? `<button type="button" class="btn alt" data-a="unfill" ${busy ? "disabled" : ""}>Not filled after all</button>`
+    : l.state === "stale" ? "" : `<button type="button" class="btn" data-a="fill" ${busy ? "disabled" : ""}>Mark filled</button>`;
+  return `<article class="card ${l.state}" data-id="${esc(l.id)}">
+    <h3>Trailer ${esc(l.trailer)}${l.unit ? " · Unit " + esc(l.unit) : l.techOnly ? " · Tech team" : ""} <span class="badge ${l.state}">${LABEL[l.state]}</span></h3>
+    ${where ? `<div class="meta">${esc(where)}</div>` : ""}
+    ${who ? `<div class="meta">${esc(who)}</div>` : ""}
+    ${times ? `<div class="meta">${esc(times)}</div>` : ""}
+    ${open ? `<table><thead><tr><th>Category</th><th>Item</th><th>Part #</th><th style="text-align:right">Qty</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="small">No items from the list.</td></tr>'}</tbody></table>`
+      + (l.extra ? `<p style="margin:8px 0 0;white-space:pre-wrap"><b>Additional items:</b> ${esc(l.extra)}</p>` : "") : ""}
+    <div class="acts">
+      <button type="button" class="btn alt" data-a="toggle" aria-expanded="${open}">${open ? "Hide items" : `Show items (${n}${l.extra ? " + extra" : ""})`}</button>
+      <button type="button" class="btn alt" data-a="pdf">PDF</button>
+      ${mark}
+    </div>
+  </article>`;
+}
+
+function render() {
+  const q = $("#q").value.trim().toLowerCase();
+  const shown = STATE.lists.filter((l) => matches(l, q));
+  const out = $("#out");
+  if (!shown.length) { out.innerHTML = `<p class="empty">${STATE.lists.length ? "No lists match your search." : STATE.view === "current" ? "No current lists." : "No past lists in this time."}</p>`; return; }
+  // A list marked filled (or back to not filled) stays on this tab until the next refresh, so a wrong tap is easy to undo.
+  const groups = STATE.view === "current"
+    ? [["tofill", "To fill"], ["waiting", "Waiting for a supervisor to send on"], ["filled", "Just marked filled (moves to Past)"]]
+    : [["filled", "Filled"], ["stale", "Never sent on to the tech team"], ["tofill", "Back to not filled (moves to Current)"], ["waiting", "Back to waiting (moves to Current)"]];
+  out.innerHTML = groups.map(([s, title]) => {
+    const g = shown.filter((l) => l.state === s);
+    return g.length ? `<h2>${title} (${g.length})</h2>` + g.map(card).join("") : "";
+  }).join("");
+}
+
+async function refresh() {
+  const key = "tsr-tech-lists-" + STATE.view;
+  $("#info").textContent = "Loading…";
+  let j = null;
+  try { j = await apiGet(`/tech/lists?view=${STATE.view}${STATE.view === "past" ? "&days=" + $("#days").value : ""}`); } catch (e) { j = null; }
+  if (j && j.ok) {
+    STATE.lists = j.lists; save(key, j.lists);
+    $("#info").textContent = "Updated " + ago(Date.now());
+  } else {
+    const last = load(key);
+    STATE.lists = (last && last.v) || [];
+    $("#info").textContent = j && j.message ? j.message : last ? "No signal: showing the lists from " + ago(last.at) + "." : "No signal. Try Refresh once you have a connection.";
+  }
+  render();
+}
+
+async function openPdf(id, btn) {
+  btn.disabled = true; const t = btn.textContent; btn.textContent = "Opening…";
+  try {
+    const j = await apiGet("/tech/pdf?id=" + encodeURIComponent(id));
+    if (!j.ok) { toast(j.message || "Couldn't make the PDF."); return; }
+    const bin = atob(j.base64), b = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([b], { type: "application/pdf" }));
+    const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener";
+    if (/iPhone|iPad/.test(navigator.userAgent)) a.removeAttribute("target"); else a.download = j.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { toast("No signal. The PDF needs a connection."); }
+  finally { btn.disabled = false; btn.textContent = t; }
+}
+
+async function setFilled(id, filled) {
+  STATE.busy.add(id); render();
+  try {
+    const j = await apiPost("/tech/filled", { id, filled });
+    if (!j.ok) { toast(j.message || "Couldn't save that."); return; }
+    const i = STATE.lists.findIndex((l) => l.id === id);
+    if (i >= 0) STATE.lists[i] = j.list;
+    toast(filled ? `Trailer ${j.list.trailer} marked filled. It's under Past now.` : `Trailer ${j.list.trailer} is back in Current.`);
+  } catch (e) { toast("No signal. Try again once you have a connection."); }
+  finally { STATE.busy.delete(id); render(); }
+}
+
+$("#out").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-a]"); if (!b) return;
+  const id = b.closest("article").dataset.id;
+  if (b.dataset.a === "toggle") { STATE.open.has(id) ? STATE.open.delete(id) : STATE.open.add(id); render(); }
+  else if (b.dataset.a === "pdf") openPdf(id, b);
+  else if (b.dataset.a === "fill") setFilled(id, true);
+  else if (b.dataset.a === "unfill") setFilled(id, false);
+});
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+  STATE.view = b.dataset.v;
+  document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  $("#days").hidden = STATE.view !== "past";
+  refresh();
+}));
+$("#days").addEventListener("change", refresh);
+$("#ref").addEventListener("click", refresh);
+$("#q").addEventListener("input", render);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#main").hidden) refresh(); });
+setInterval(() => { if (!document.hidden && !$("#main").hidden && STATE.view === "current") refresh(); }, 120000);
+
+techGate().then((ok) => { if (ok) { $("#main").hidden = false; refresh(); } });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
