@@ -70,11 +70,12 @@ function render() {
   $("#chips").innerHTML = ["", ...S.cats].map((c) => `<button type="button" class="chip" data-c="${esc(c)}" aria-pressed="${S.cat === c}">${c ? esc(c) : "All"}</button>`).join("");
   const shown = S.items.filter((i) => (off || i.active) && (!S.cat || i.c === S.cat)
     && (!q || q.split(/\s+/).every((w) => (i.n + " " + i.p + " " + i.c).toLowerCase().includes(w))));
-  $("#out").innerHTML = shown.length ? shown.map((i) => `<button type="button" class="it ${i.active ? "" : "off"}" data-id="${esc(i.id)}">
+  const cam = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  $("#out").innerHTML = shown.length ? shown.map((i) => `<div class="it ${i.active ? "" : "off"}" data-id="${esc(i.id)}">
       ${pic(i)}
-      <span><b>${esc(i.n)}</b><small>${esc(i.c)}${i.p ? " · " + esc(i.p) : ""}</small><small>Max ${esc(i.m)}${i.s > 1 ? " in steps of " + esc(i.s) : ""}${i.t ? " · " + esc(i.t) : ""}</small></span>
-      ${i.active ? "" : '<span class="badge hidden">Hidden</span>'}
-    </button>`).join("") : `<p class="empty">No items match.</p>`;
+      <button type="button" class="itb" data-id="${esc(i.id)}"><b>${esc(i.n)}</b><small>${esc(i.c)}${i.p ? " · " + esc(i.p) : ""}</small><small>Max ${esc(i.m)}${i.s > 1 ? " in steps of " + esc(i.s) : ""}${i.t ? " · " + esc(i.t) : ""}</small>${i.active ? "" : '<span class="badge hidden">Hidden</span>'}</button>
+      ${S.photos ? `<label class="cam" title="Take a photo of ${esc(i.n)}">${cam}<span class="vh">Take a photo of ${esc(i.n)}</span><input type="file" accept="image/*" capture="environment" data-id="${esc(i.id)}" hidden></label>` : ""}
+    </div>`).join("") : `<p class="empty">No items match.</p>`;
   const old = S.items.filter((i) => i.oldPhoto).length;
   $("#oldph").hidden = !(S.photos && old);
   $("#oldtx").textContent = `${old} item photo${old === 1 ? " is" : "s are"} still only in Airtable.`;
@@ -193,7 +194,22 @@ $("#oldgo").addEventListener("click", async () => {
   b.disabled = false; refresh();
 });
 
-$("#out").addEventListener("click", (e) => { const b = e.target.closest(".it"); if (b) openEditor(S.items.find((i) => i.id === b.dataset.id)); });
+$("#out").addEventListener("click", (e) => { const b = e.target.closest(".itb"); if (b) openEditor(S.items.find((i) => i.id === b.dataset.id)); });
+// Camera button on a row: take the photo and save it to that item straight away.
+$("#out").addEventListener("change", async (e) => {
+  const inp = e.target.closest("input[type=file][data-id]"); if (!inp) return;
+  const f = inp.files && inp.files[0]; inp.value = ""; if (!f) return;
+  const i = S.items.find((x) => x.id === inp.dataset.id); if (!i) return;
+  const row = inp.closest(".it"); row.classList.add("busy");
+  toast(`Saving the photo of “${i.n}”…`);
+  try {
+    const ph = await shrink(f);
+    const j = await apiPost("/tech/photo", { id: i.id, data: ph.data });
+    if (!j.ok) { toast(j.message || "The photo wasn't saved."); return; }
+    Object.assign(i, j.item); render(); toast(`Photo saved for “${i.n}”.`);
+  } catch (err) { toast("No signal. The photo wasn't saved: try again once you have a connection."); }
+  finally { row.classList.remove("busy"); }
+});
 $("#chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) { S.cat = b.dataset.c; render(); } });
 $("#q").addEventListener("input", render); $("#showoff").addEventListener("change", render);
 $("#add").addEventListener("click", () => openEditor(null));
