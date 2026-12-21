@@ -8,8 +8,9 @@
   "compatibility_date": "2026-12-01",
   // html_handling "none" keeps addresses as on GitHub Pages (help.html stays help.html); _redirects serves index.html for /.
   "assets": { "directory": "./", "html_handling": "none" },
-  // trailers-test = test copy (every email goes only to the test address). trailers.borealpd.com is added at the switch.
+  // trailers.borealpd.com = live (real emails). trailers-test = test copy of the same files: every email goes only to the test address.
   "routes": [
+    { "pattern": "trailers.borealpd.com", "custom_domain": true },
     { "pattern": "trailers-test.borealpd.com", "custom_domain": true }
   ]
 }
