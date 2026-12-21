@@ -22,6 +22,7 @@
   </div>
   <input id="q" type="search" placeholder="Search by name or part number" aria-label="Search items" autocomplete="off">
   <div id="chips"></div>
+  <p class="small" style="margin:6px 0 0">Each item has one photo, the one the form shows. The camera button takes a new photo and replaces the old one.</p>
   <p id="info" class="small" role="status"></p>
   <div id="out"></div>
 </main>
@@ -38,7 +39,7 @@
   <label>Order in steps of<input id="fs" type="number" inputmode="numeric" min="1" step="1" placeholder="1"></label>
   <label class="chk full"><input type="checkbox" id="fa"> Show on the form</label>
   <div class="full" id="phbox">
-    <div class="small" style="margin-bottom:6px">Photo</div>
+    <div class="small" style="margin-bottom:6px">Photo (one per item: the form shows a single picture, so a new photo replaces the current one)</div>
     <div class="photo"><span id="fimg"></span>
       <span style="display:flex;flex-direction:column;gap:8px">
         <label class="btn alt" style="flex-direction:row;color:var(--ink);font-size:1rem">Take or choose photo<input type="file" id="ffile" accept="image/*" hidden></label>
@@ -201,6 +202,7 @@ $("#out").addEventListener("change", async (e) => {
   const f = inp.files && inp.files[0]; inp.value = ""; if (!f) return;
   const i = S.items.find((x) => x.id === inp.dataset.id); if (!i) return;
   const row = inp.closest(".it"); row.classList.add("busy");
+  if (i.img && !confirm(`Replace the photo of “${i.n}”? Each item keeps one photo.`)) { row.classList.remove("busy"); return; }
   toast(`Saving the photo of “${i.n}”…`);
   try {
     const ph = await shrink(f);

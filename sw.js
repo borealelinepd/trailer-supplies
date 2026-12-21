@@ -1,7 +1,7 @@
 // Offline support. Change CACHE's version number whenever you update index.html so phones pick up the new file.
 // Pages and app files: the newest copy first (up to 4 seconds), else the saved copy, so updates show right away
 // and the form still opens with no signal. Pictures: the saved copy first.
-const CACHE='tsr-v27',CORE=['./','index.html','help.html','lists.html','items.html','tech.css','tech.js','manifest.webmanifest','icon-192.png','icon-512.png','boreal-signin.js'];
+const CACHE='tsr-v28',CORE=['./','index.html','help.html','lists.html','items.html','tech.css','tech.js','manifest.webmanifest','icon-192.png','icon-512.png','boreal-signin.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE&&!/-photos$/.test(x)).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 const fresh=(r,key)=>new Promise(res=>{let done=false;const end=x=>{if(!done){done=true;res(x)}};
