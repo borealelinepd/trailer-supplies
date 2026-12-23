@@ -95,7 +95,7 @@ sessionStorage.setItem("tsr-moved","1")}catch(e){}})();
 <div class="w">
 <header><a class="hubback" href="https://borealpd.com/" aria-label="All apps">‹ Apps</a><div id="brand"><img id="logo" alt="Boreal E-line Pump Down" width="60" height="46"></div><h1>Trailer supplies request</h1><button class="btn alt" id="clr">Clear form</button></header>
 <div id="sbar"><span id="st" role="status">Online</span><span id="sv"></span><span id="ls" role="status"></span><a id="hlp" href="help.html">How to use</a><a id="techl" href="lists.html" hidden style="font-size:14px;font-weight:700;display:inline-flex;align-items:center;min-height:32px;padding:0 4px">Tech: lists &amp; items</a><small id="ver" style="align-self:center;opacity:.6;font-size:.75rem"></small></div>
-<section id="mine" hidden aria-labelledby="mineh"><div class="mh"><b id="mineh">Your lists</b><button type="button" class="btn alt" id="minere">Refresh</button></div><ul id="minel"></ul><p id="mineinfo" class="mi"></p><div id="pushbox" hidden><span id="pushtx">Get a notification on this phone when the tech team sees or fills your list.</span><button type="button" class="btn" id="pushgo">Turn on notifications</button></div></section>
+<section id="mine" hidden aria-labelledby="mineh"><div class="mh"><b id="mineh">Your last list</b><button type="button" class="btn alt" id="minere">Refresh</button></div><ul id="minel"></ul><p id="mineinfo" class="mi"></p><div id="pushbox" hidden><span id="pushtx">Get a notification on this phone when the tech team sees or fills your list.</span><button type="button" class="btn" id="pushgo">Turn on notifications</button></div></section>
 <div id="inst" hidden><strong>Install the form on your phone</strong><span id="insttx"></span><span><button type="button" class="btn" id="instgo">Install</button> <button type="button" class="btn alt" id="instx">Not now</button></span></div>
 <div id="cneed" role="alert" hidden><strong>Access code needed to send your waiting request.</strong><label>Access code<input id="code2" type="password" autocomplete="off" autocapitalize="off" autocorrect="off"></label><p id="cmsg2" style="color:var(--bad);font-weight:600;margin:0" hidden></p><button type="button" class="btn" id="csend">Enter code and send</button></div>
 <div id="rjb" role="alert" hidden><strong id="rjt"></strong><p id="rjm" style="margin:0"></p><span><button type="button" class="btn" id="rjfix">Fix request</button> <button type="button" class="btn alt" id="rjtry">Try again</button></span></div>
@@ -141,7 +141,7 @@ const API="https://api.borealpd.com/trailer";
 const signedOut=j=>j&&(j.code==="signed_out"||j.code==="no_access");
 const resign=()=>{try{window.BorealSignin&&BorealSignin.check(true)}catch(e){}};
 // Bump APP_VERSION whenever index.html changes (and the CACHE number in sw.js), so it is easy to see which version a phone has.
-const APP_VERSION="2.2";
+const APP_VERSION="2.3";
 const LIVE=/^https?:\/\//.test(API);
 const RT=LIVE?((location.hash.match(/^#r=([0-9a-f]{64})$/)||[])[1]||""):"";const RV=!!RT;
 const TP=LIVE?"":TP;
@@ -347,7 +347,7 @@ fetch("https://api.borealpd.com/trailer/tech/me",{credentials:"include",cache:"n
 window.addEventListener("borealsignin",ask);setTimeout(ask,1500)})();
 </script>
 <script>
-// "Your lists": where the lists sent from this sign-in are at (with the supervisor, sent to the tech team, a tech is on it,
+// "Your last list": where the newest list sent from this sign-in is at (with the supervisor, sent to the tech team, a tech is on it,
 // filled), from the Boreal API (/trailer/mine), plus phone notifications when a tech is on it or fills it.
 // The last answer is kept for no-signal days. Hidden on the supervisor review page.
 (function(){
@@ -355,7 +355,7 @@ const API2="https://api.borealpd.com",box=document.getElementById("mine");if(!bo
 const $m=s=>document.querySelector(s),KEY="tsr-mine";
 const TAG={supervisor:"With supervisor",tech:"Sent to tech team",seen:"Tech is on it",filled:"Filled"};
 function draw(lists,info){const ul=$m("#minel");ul.textContent="";
-  (lists||[]).slice(0,5).forEach(l=>{const li=document.createElement("li");li.className=l.state;
+  (lists||[]).slice(0,1).forEach(l=>{const li=document.createElement("li");li.className=l.state;
     const t=document.createElement("span");t.className="tag";t.textContent=TAG[l.state]||l.state;
     const w=document.createElement("span");w.textContent="Trailer "+l.trailer+(l.at?" · sent "+l.at:"");
     const d=document.createElement("small");
