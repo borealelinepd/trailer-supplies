@@ -3,9 +3,9 @@
    some Android launchers). Updates while the app is open (every 2 minutes and when it comes back on screen); the number
    stays on the icon when the app is closed, and clears when the Lists page is on screen.
    Reads api.borealpd.com/hub/notices (read-only, tech team only; others get nothing).
-   TEST ONLY for now: runs on trailers-test.borealpd.com only, so the live app is unchanged until Ira says. */
+   Live on trailers.borealpd.com and the test copy (Ira, Dec 23 2026). */
 (function () {
-  if (!/^trailers-test\.borealpd\.com$/i.test(location.hostname)) return; // test copy only
+  if (!/^trailers(-test)?\.borealpd\.com$/i.test(location.hostname)) return; // not on the old GitHub Pages address
   if (!("setAppBadge" in navigator)) return;
   const URL = "https://api.borealpd.com/hub/notices", KEY = "tsr-lists-seen";
   const onLists = /\/lists\.html$/.test(location.pathname);
